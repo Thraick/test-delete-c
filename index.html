@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Tracker</title>
+    <title>Futures Tracker</title>
     <script src="https://cdn.jsdelivr.net/npm/luxon@3.4.4/build/global/luxon.min.js"></script>
     <style>
       * {
@@ -70,6 +70,16 @@
         stroke-width: 2;
         stroke-linecap: round;
         stroke-linejoin: round;
+      }
+      .futures-badge {
+        font-size: 9px;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        padding: 2px 5px;
+        border-radius: 3px;
+        background: rgba(227, 179, 65, 0.15);
+        color: var(--gold);
+        margin-left: 2px;
       }
       .spacer {
         flex: 1;
@@ -223,9 +233,70 @@
         margin-bottom: 10px;
       }
 
+      /* ==== STRATEGY CHIPS ==== */
+      .chip-bar {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 8px 0 10px;
+        flex-wrap: wrap;
+      }
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 5px 10px;
+        border-radius: 14px;
+        border: 1px solid var(--border);
+        background: var(--surface2);
+        color: #c9d1d9;
+        font-size: 11px;
+        font-weight: 500;
+        cursor: pointer;
+        white-space: nowrap;
+        font-family: inherit;
+        transition: all 0.12s;
+      }
+      .chip:hover {
+        border-color: var(--accent);
+        color: #fff;
+      }
+      .chip.on {
+        background: rgba(83, 155, 245, 0.15);
+        border-color: var(--accent);
+        color: #79b8ff;
+        box-shadow: 0 0 0 1px rgba(83, 155, 245, 0.25) inset;
+      }
+      .chip-clear {
+        background: transparent;
+        color: var(--dim);
+        border-color: transparent;
+      }
+      .chip-clear:hover {
+        color: var(--red);
+        border-color: var(--red);
+      }
+      .chip-badge {
+        font-size: 10px;
+        padding: 3px 8px;
+        border-radius: 10px;
+        background: var(--accent);
+        color: #fff;
+        font-weight: 600;
+        margin-left: auto;
+        letter-spacing: 0.02em;
+      }
+      .chip-badge.zero {
+        background: var(--border);
+        color: var(--dim);
+      }
+      .chip-badge.hidden {
+        display: none;
+      }
+
       .table-wrap {
         border-radius: 8px;
-        overflow: hidden;
+        overflow-x: auto;
         border: 1px solid var(--border);
         background: var(--surface);
       }
@@ -239,6 +310,7 @@
         padding: 9px 10px;
         text-align: right;
         border-bottom: 1px solid var(--border);
+        white-space: nowrap;
       }
       th {
         background: var(--surface2);
@@ -247,7 +319,6 @@
         font-size: 11px;
         font-weight: 600;
         color: var(--dim);
-        white-space: nowrap;
         letter-spacing: 0.03em;
       }
       th:hover {
@@ -631,19 +702,6 @@
       .scan-card .sc-grid .sc-val {
         font-weight: 700;
       }
-      .diag-box {
-        font-size: 10px;
-        color: var(--dim);
-        margin-bottom: 8px;
-        padding: 7px 9px;
-        background: #0b0e11;
-        border-radius: 5px;
-        border: 1px solid var(--border);
-        line-height: 1.5;
-      }
-      .diag-box strong {
-        color: #e6edf3;
-      }
       .suggestion-tag {
         display: inline-block;
         font-size: 9px;
@@ -702,6 +760,7 @@
             <polyline points="16 7 22 7 22 13" />
           </svg>
           Tracker
+          <span class="futures-badge">FUTURES</span>
         </span>
         <div class="search-wrap">
           <svg viewBox="0 0 24 24">
@@ -776,6 +835,20 @@
       <!-- CONTENT -->
       <div class="content">
         <div class="progress-bar" id="progressBar"></div>
+
+        <!-- STRATEGY CHIPS -->
+        <div class="chip-bar" id="chipBar">
+          <button class="chip" id="chip-volsurge" onclick="toggleChip('volsurge')" title="Vol Δ ≥150% • 24h ≥+5% • Vol ≥$5M">Vol Surge ↑</button>
+          <button class="chip" id="chip-dipvol" onclick="toggleChip('dipvol')" title="Vol Δ ≥200% • 24h ≤−5% • Vol ≥$5M">Dip + Vol Spike</button>
+          <button class="chip" id="chip-abovehigh" onclick="toggleChip('abovehigh')" title="Price > Avg High • Vol Δ ≥50%">Above Avg High</button>
+          <button class="chip" id="chip-belowlow" onclick="toggleChip('belowlow')" title="Price < Avg Low • 7d <0 • Vol ≥$2M">Below Avg Low</button>
+          <button class="chip" id="chip-trend" onclick="toggleChip('trend')" title="24h >0 • 7d ≥+15% • vsAvg >0 • Vol ≥$10M">Trend + Liquidity</button>
+          <button class="chip" id="chip-freshlong" onclick="toggleChip('freshlong')" title="Vol Δ ≥100% • OI Δ ≥+5% • 24h ≥+3%">Vol ↑ + OI ↑</button>
+          <button class="chip" id="chip-squeeze" onclick="toggleChip('squeeze')" title="Vol Δ ≥150% • |Funding| ≥0.03%">Extreme Funding</button>
+          <button class="chip chip-clear" onclick="clearChips()">✕ Clear All</button>
+          <span class="chip-badge hidden" id="chipBadge">0 matches</span>
+        </div>
+
         <div class="table-wrap">
           <table>
             <thead id="thead">
@@ -791,12 +864,15 @@
                 <th onclick="sortBy(8)" data-label="Avg High">Avg High</th>
                 <th onclick="sortBy(9)" data-label="Avg Low">Avg Low</th>
                 <th onclick="sortBy(10)" data-label="24h Vol">24h Vol</th>
+                <th onclick="sortBy(11)" data-label="OI">OI</th>
+                <th onclick="sortBy(12)" data-label="OI Δ">OI Δ</th>
+                <th onclick="sortBy(13)" data-label="Funding">Funding</th>
                 <th data-label="Profit">Profit</th>
               </tr>
             </thead>
             <tbody id="tbody">
               <tr class="loading-row">
-                <td colspan="12">Loading…</td>
+                <td colspan="15">Loading…</td>
               </tr>
             </tbody>
           </table>
@@ -813,36 +889,14 @@
       <div class="panel" id="moversPanel" style="width: 460px">
         <h3>📈 Top Movers (24h)</h3>
         <p style="font-size: 11px; color: var(--dim); margin-bottom: 12px">
-          Auto-pulled from all Binance USDT crypto pairs (stablecoins/fiat
-          filtered). Star a symbol to keep tracking it across refreshes.
+          Auto-pulled from all Binance <strong>USDⓈ-M perpetual futures</strong> (stablecoins/quarterlies filtered). Star a symbol to keep tracking it across refreshes.
         </p>
         <div style="display: flex; gap: 6px; margin-bottom: 12px">
-          <button
-            class="btn btn-green"
-            style="flex: 1; justify-content: center"
-            onclick="refreshMovers()"
-          >
-            ↻ Refresh
-          </button>
-          <button
-            class="btn btn-accent"
-            style="flex: 1; justify-content: center"
-            onclick="addTopMoversToTracker()"
-          >
-            + Track Top 20
-          </button>
+          <button class="btn btn-green" style="flex: 1; justify-content: center" onclick="refreshMovers()">↻ Refresh</button>
+          <button class="btn btn-accent" style="flex: 1; justify-content: center" onclick="addTopMoversToTracker()">+ Track Top 20</button>
         </div>
         <div id="moversResults">
-          <div
-            style="
-              font-size: 12px;
-              color: var(--dim);
-              text-align: center;
-              padding: 16px 0;
-            "
-          >
-            Loading market data…
-          </div>
+          <div style="font-size: 12px; color: var(--dim); text-align: center; padding: 16px 0">Loading market data…</div>
         </div>
         <div class="panel-footer">
           <button class="btn btn-red" onclick="closeAll()">Close</button>
@@ -851,44 +905,16 @@
     </div>
 
     <!-- MANAGE PANEL -->
-    <div
-      class="overlay"
-      id="ov-managePanel"
-      onclick="if (event.target === this) closeAll();"
-    >
+    <div class="overlay" id="ov-managePanel" onclick="if (event.target === this) closeAll();">
       <div class="panel" id="managePanel">
         <h3>Manage Coins</h3>
         <div class="panel-section">Add single coin</div>
-        <input
-          type="text"
-          id="newSymbol"
-          placeholder="e.g. BTCUSDT"
-          style="text-transform: uppercase"
-          onkeydown="if (event.key === 'Enter') addCoin();"
-        />
-        <button
-          class="btn btn-green"
-          style="width: 100%; justify-content: center"
-          onclick="addCoin()"
-        >
-          + Add Coin
-        </button>
+        <input type="text" id="newSymbol" placeholder="e.g. BTCUSDT" style="text-transform: uppercase" onkeydown="if (event.key === 'Enter') addCoin();" />
+        <button class="btn btn-green" style="width: 100%; justify-content: center" onclick="addCoin()">+ Add Coin</button>
         <div class="sep"></div>
         <div class="panel-section">Auto-load</div>
-        <button
-          class="btn btn-accent"
-          style="width: 100%; justify-content: center; margin-bottom: 6px"
-          onclick="loadTopMovers()"
-        >
-          📈 Load Top 50 Movers
-        </button>
-        <button
-          class="btn"
-          style="width: 100%; justify-content: center"
-          onclick="loadAllCrypto()"
-        >
-          🌐 Load All USDT Pairs
-        </button>
+        <button class="btn btn-accent" style="width: 100%; justify-content: center; margin-bottom: 6px" onclick="loadTopMovers()">📈 Load Top 50 Movers</button>
+        <button class="btn" style="width: 100%; justify-content: center" onclick="loadAllCrypto()">🌐 Load All USDT-M Perps</button>
         <div class="sep"></div>
         <div class="panel-section">Strategy packs</div>
         <select id="strategyPick">
@@ -902,31 +928,13 @@
           <option value="privacy">Privacy</option>
           <option value="infra">Infrastructure</option>
         </select>
-        <button
-          class="btn btn-accent"
-          style="width: 100%; justify-content: center; margin-bottom: 8px"
-          onclick="addStrategy()"
-        >
-          + Add Pack
-        </button>
+        <button class="btn btn-accent" style="width: 100%; justify-content: center; margin-bottom: 8px" onclick="addStrategy()">+ Add Pack</button>
         <div class="sep"></div>
         <div class="panel-section">Bulk add</div>
-        <textarea
-          id="bulkSymbols"
-          rows="3"
-          placeholder="One per line or comma-separated"
-        ></textarea>
-        <button
-          class="btn btn-accent"
-          style="width: 100%; justify-content: center"
-          onclick="bulkAdd()"
-        >
-          + Add All
-        </button>
+        <textarea id="bulkSymbols" rows="3" placeholder="One per line or comma-separated"></textarea>
+        <button class="btn btn-accent" style="width: 100%; justify-content: center" onclick="bulkAdd()">+ Add All</button>
         <div class="sep"></div>
-        <div class="panel-section">
-          Your coins (<span id="coinCount">0</span>)
-        </div>
+        <div class="panel-section">Your coins (<span id="coinCount">0</span>)</div>
         <div class="coin-list" id="coinList"></div>
         <div class="panel-footer">
           <button class="btn btn-red" onclick="closeAll()">Close</button>
@@ -935,45 +943,23 @@
     </div>
 
     <!-- ALERT PANEL -->
-    <div
-      class="overlay"
-      id="ov-alertPanel"
-      onclick="if (event.target === this) closeAll();"
-    >
+    <div class="overlay" id="ov-alertPanel" onclick="if (event.target === this) closeAll();">
       <div class="panel" id="alertPanel">
         <h3>Price Alerts</h3>
         <div class="panel-section">New alert</div>
-        <input
-          type="text"
-          id="alertSym"
-          placeholder="Symbol (e.g. BTC)"
-          style="text-transform: uppercase"
-        />
+        <input type="text" id="alertSym" placeholder="Symbol (e.g. BTC)" style="text-transform: uppercase" />
         <select id="alertCond">
           <option value="above">Price rises above</option>
           <option value="below">Price drops below</option>
           <option value="vsavg_above">% vs Avg rises above</option>
           <option value="vsavg_below">% vs Avg drops below</option>
         </select>
-        <input
-          type="number"
-          id="alertVal"
-          placeholder="Value (e.g. 50000)"
-          step="any"
-        />
-        <button
-          class="btn btn-accent"
-          style="width: 100%; justify-content: center"
-          onclick="addAlert()"
-        >
-          + Add Alert
-        </button>
+        <input type="number" id="alertVal" placeholder="Value (e.g. 50000)" step="any" />
+        <button class="btn btn-accent" style="width: 100%; justify-content: center" onclick="addAlert()">+ Add Alert</button>
         <div class="sep"></div>
         <div class="panel-section">Active alerts</div>
         <div id="alertList">
-          <div style="font-size: 12px; color: var(--dim); padding: 8px 0">
-            No alerts set.
-          </div>
+          <div style="font-size: 12px; color: var(--dim); padding: 8px 0">No alerts set.</div>
         </div>
         <div class="panel-footer">
           <button class="btn btn-red" onclick="closeAll()">Close</button>
@@ -982,35 +968,15 @@
     </div>
 
     <!-- SCANNER PANEL -->
-    <div
-      class="overlay"
-      id="ov-scannerPanel"
-      onclick="if (event.target === this) closeAll();"
-    >
+    <div class="overlay" id="ov-scannerPanel" onclick="if (event.target === this) closeAll();">
       <div class="panel" id="scannerPanel" style="width: 420px">
         <h3>🔍 Opportunity Scan</h3>
         <p style="font-size: 11px; color: var(--dim); margin-bottom: 12px">
-          Runs <strong>all four strategies</strong> simultaneously — Safe/Good
-          Long, Safe/Risky Short. Each coin gets the strongest matching tag.
+          Runs <strong>all four strategies</strong> simultaneously — Safe/Good Long, Safe/Risky Short. Each coin gets the strongest matching tag.
         </p>
-        <button
-          class="btn btn-green"
-          style="width: 100%; justify-content: center; margin-bottom: 12px"
-          onclick="runScanner()"
-        >
-          Run Scan
-        </button>
+        <button class="btn btn-green" style="width: 100%; justify-content: center; margin-bottom: 12px" onclick="runScanner()">Run Scan</button>
         <div id="scanResults">
-          <div
-            style="
-              font-size: 12px;
-              color: var(--dim);
-              text-align: center;
-              padding: 16px 0;
-            "
-          >
-            Hit Run Scan to find opportunities.
-          </div>
+          <div style="font-size: 12px; color: var(--dim); text-align: center; padding: 16px 0">Hit Run Scan to find opportunities.</div>
         </div>
         <div class="panel-footer">
           <button class="btn btn-red" onclick="closeAll()">Close</button>
@@ -1019,11 +985,7 @@
     </div>
 
     <!-- COLUMNS PANEL -->
-    <div
-      class="overlay"
-      id="ov-colPanel"
-      onclick="if (event.target === this) closeAll();"
-    >
+    <div class="overlay" id="ov-colPanel" onclick="if (event.target === this) closeAll();">
       <div class="panel" id="colPanel">
         <h3>Toggle Columns</h3>
         <div id="colToggles"></div>
@@ -1034,31 +996,17 @@
     </div>
 
     <!-- SETTINGS PANEL -->
-    <div
-      class="overlay"
-      id="ov-settingsPanel"
-      onclick="if (event.target === this) closeAll();"
-    >
+    <div class="overlay" id="ov-settingsPanel" onclick="if (event.target === this) closeAll();">
       <div class="panel" id="settingsPanel">
         <h3>Settings</h3>
         <div class="panel-section">Auto-refresh</div>
         <div class="toggle-row">
           <span>Enable auto-refresh</span>
-          <div
-            class="toggle-switch"
-            id="toggleAutoRefresh"
-            onclick="toggleAutoRefresh()"
-          ></div>
+          <div class="toggle-switch" id="toggleAutoRefresh" onclick="toggleAutoRefresh()"></div>
         </div>
         <label style="margin-top: 6px">Refresh interval (minutes)</label>
         <input type="number" id="setRefreshMin" value="60" min="1" />
-        <label
-          >Watchlist refresh (minutes)
-          <span
-            style="font-weight: 400; text-transform: none; letter-spacing: 0"
-            >— more frequent for favorites</span
-          ></label
-        >
+        <label>Watchlist refresh (minutes) <span style="font-weight: 400; text-transform: none; letter-spacing: 0">— more frequent for favorites</span></label>
         <input type="number" id="setWatchRefreshMin" value="15" min="1" />
         <div class="sep"></div>
         <div class="panel-section">Data</div>
@@ -1068,38 +1016,14 @@
         <div class="panel-section">Notifications</div>
         <div class="toggle-row">
           <span>Browser notifications</span>
-          <div
-            class="toggle-switch"
-            id="toggleNotif"
-            onclick="toggleNotif()"
-          ></div>
+          <div class="toggle-switch" id="toggleNotif" onclick="toggleNotif()"></div>
         </div>
-        <div
-          id="notifStatus"
-          style="font-size: 10px; color: var(--dim); margin-top: 4px"
-        ></div>
+        <div id="notifStatus" style="font-size: 10px; color: var(--dim); margin-top: 4px"></div>
         <div class="sep"></div>
         <div class="panel-section">Backup</div>
-        <button
-          class="btn btn-accent"
-          style="width: 100%; justify-content: center; margin-bottom: 6px"
-          onclick="exportData()"
-        >
-          Export backup
-        </button>
-        <input
-          type="file"
-          id="importFile"
-          style="display: none"
-          onchange="importData(this)"
-        />
-        <button
-          class="btn"
-          style="width: 100%; justify-content: center"
-          onclick="document.getElementById('importFile').click()"
-        >
-          Import backup
-        </button>
+        <button class="btn btn-accent" style="width: 100%; justify-content: center; margin-bottom: 6px" onclick="exportData()">Export backup</button>
+        <input type="file" id="importFile" style="display: none" onchange="importData(this)" />
+        <button class="btn" style="width: 100%; justify-content: center" onclick="document.getElementById('importFile').click()">Import backup</button>
         <div class="panel-footer" style="margin-top: 14px">
           <button class="btn btn-green" onclick="saveSettings()">Save</button>
           <button class="btn btn-red" onclick="closeAll()">Cancel</button>
@@ -1109,7 +1033,16 @@
 
     <script>
       const { DateTime } = luxon;
-      const CACHE_KEY = "tracker_v4";
+
+      // === Binance USDⓈ-M Futures endpoints ===
+      const FAPI = "https://fapi.binance.com";
+      const FAPI_TICKER = FAPI + "/fapi/v1/ticker/24hr";
+      const FAPI_KLINES = FAPI + "/fapi/v1/klines";
+      const FAPI_PREMIUM_INDEX = FAPI + "/fapi/v1/premiumIndex";
+      const FAPI_OI_HIST = FAPI + "/fapi/v1/openInterestHist";
+      const FUTURES_TRADE_URL = (sym) => `https://www.binance.com/en/futures/${sym}`;
+
+      const CACHE_KEY = "tracker_futures_v2";
       let coinData = {},
         positions = {},
         myCoins = [],
@@ -1131,6 +1064,9 @@
         high: true,
         low: true,
         volume: true,
+        oi: true,
+        oidelta: true,
+        funding: true,
         profit: true,
       };
       let settings = { avgDays: 35, refreshMin: 60, watchRefreshMin: 15 };
@@ -1138,12 +1074,13 @@
         watchTimer = null;
       let openSym = null;
       let lastScanHits = [];
+      let activeChips = new Set();
 
       // Full market tickers map (in-memory only — huge, not persisted)
       let allTickers = {};
       let allTickersTime = 0;
 
-      // Filter out stablecoins & fiat bases
+      // === Filter stablecoins / fiat / quarterlies ===
       const STABLE_BASES = new Set([
         "USDC", "BUSD", "TUSD", "USDP", "DAI", "FDUSD", "USDD", "PYUSD",
         "EUR", "GBP", "TRY", "BRL", "AUD", "BIDR", "IDRT", "RUB", "UAH",
@@ -1153,6 +1090,7 @@
 
       function isCryptoSymbol(sym) {
         if (!sym || !sym.endsWith("USDT")) return false;
+        if (sym.includes("_")) return false; // quarterlies
         const base = sym.slice(0, -4);
         if (!base) return false;
         if (STABLE_BASES.has(base)) return false;
@@ -1160,7 +1098,74 @@
         return true;
       }
 
-      // Scanner presets
+      // === Numeric safety helpers ===
+      function num(v) {
+        return typeof v === "number" && isFinite(v) ? v : null;
+      }
+      function allNum(...vals) {
+        return vals.every((v) => typeof v === "number" && isFinite(v));
+      }
+
+      // === Clickable strategy filters ===
+      const STRATEGY_FILTERS = {
+        volsurge: {
+          label: "Vol Surge ↑",
+          test: (c) =>
+            allNum(c.volChange, c.change24h, c.volume24h) &&
+            c.volChange >= 150 &&
+            c.change24h >= 5 &&
+            c.volume24h >= 5e6,
+        },
+        dipvol: {
+          label: "Dip + Vol Spike",
+          test: (c) =>
+            allNum(c.volChange, c.change24h, c.volume24h) &&
+            c.volChange >= 200 &&
+            c.change24h <= -5 &&
+            c.volume24h >= 5e6,
+        },
+        abovehigh: {
+          label: "Above Avg High",
+          test: (c) =>
+            allNum(c.price, c.avgHigh, c.volChange) &&
+            c.price > c.avgHigh &&
+            c.volChange >= 50,
+        },
+        belowlow: {
+          label: "Below Avg Low",
+          test: (c) =>
+            allNum(c.price, c.avgLow, c.change7d, c.volume24h) &&
+            c.price < c.avgLow &&
+            c.change7d < 0 &&
+            c.volume24h >= 2e6,
+        },
+        trend: {
+          label: "Trend + Liquidity",
+          test: (c) =>
+            allNum(c.change24h, c.change7d, c.vsAvg, c.volume24h) &&
+            c.change24h > 0 &&
+            c.change7d >= 15 &&
+            c.vsAvg > 0 &&
+            c.volume24h >= 1e7,
+        },
+        freshlong: {
+          label: "Vol ↑ + OI ↑",
+          test: (c) =>
+            allNum(c.volChange, c.oiDelta, c.change24h) &&
+            c.volChange >= 100 &&
+            c.oiDelta >= 5 &&
+            c.change24h >= 3,
+        },
+        squeeze: {
+          label: "Extreme Funding",
+          test: (c) =>
+            allNum(c.volChange, c.fundingRate) &&
+            c.volChange >= 150 &&
+            Math.abs(c.fundingRate) >= 0.0003,
+        },
+      };
+
+      // === Scanner presets (existing modal) ===
       const SCAN_STRATEGIES = [
         { name: "SAFE LONG", tag: "LONG", drop: -5, vol: 50, vsAvg: -10, color: "#26a641" },
         { name: "GOOD LONG", tag: "LONG", drop: -3, vol: 80, vsAvg: -5, color: "#26a641" },
@@ -1171,12 +1176,19 @@
       const COL_LABELS = {
         changes: "vs Avg", volchange: "Vol Δ", "24h": "24h %", "7d": "7d %",
         "30d": "30d %", price: "Price", avg: "Avg Price", high: "Avg High",
-        low: "Avg Low", volume: "24h Vol", profit: "Profit",
+        low: "Avg Low", volume: "24h Vol", oi: "Open Interest",
+        oidelta: "OI Δ %", funding: "Funding Rate", profit: "Profit",
       };
       const COL_MAP = {
         changes: 1, volchange: 2, "24h": 3, "7d": 4, "30d": 5, price: 6,
-        avg: 7, high: 8, low: 9, volume: 10,
+        avg: 7, high: 8, low: 9, volume: 10, oi: 11, oidelta: 12, funding: 13,
       };
+      const COL_KEYS = [
+        "sym", "vsAvg", "volChange", "change24h", "change7d", "change30d",
+        "price", "avgPrice", "avgHigh", "avgLow", "volume24h",
+        "openInterest", "oiDelta", "fundingRate",
+      ];
+      const TOTAL_COLS = 15;
 
       function save() {
         localStorage.setItem(
@@ -1221,12 +1233,8 @@
       }
 
       function updateToggleUI() {
-        document
-          .getElementById("toggleAutoRefresh")
-          .classList.toggle("active", autoRefreshEnabled);
-        document
-          .getElementById("toggleNotif")
-          .classList.toggle("active", notifEnabled);
+        document.getElementById("toggleAutoRefresh").classList.toggle("active", autoRefreshEnabled);
+        document.getElementById("toggleNotif").classList.toggle("active", notifEnabled);
       }
 
       function toggleAutoRefresh() {
@@ -1291,8 +1299,9 @@
       const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
       async function fetchAllTickers() {
-        const r = await fetch("https://api.binance.com/api/v3/ticker/24hr");
+        const r = await fetch(FAPI_TICKER);
         const arr = await r.json();
+        if (!Array.isArray(arr)) throw new Error("Bad ticker response");
         return arr;
       }
 
@@ -1304,7 +1313,7 @@
       async function getKlines(sym) {
         const days = settings.avgDays || 35;
         const r = await fetch(
-          `https://api.binance.com/api/v3/klines?symbol=${sym}&interval=1d&limit=${days + 1}`,
+          `${FAPI_KLINES}?symbol=${sym}&interval=1d&limit=${days + 1}`,
         );
         const k = await r.json();
         if (!Array.isArray(k) || k.length < 2) throw new Error("bad klines");
@@ -1333,6 +1342,43 @@
         };
       }
 
+      // Open Interest (USDT) + 24h Δ using daily snapshots
+      async function getOI(sym) {
+        try {
+          const r = await fetch(`${FAPI_OI_HIST}?symbol=${sym}&period=1d&limit=2`);
+          const arr = await r.json();
+          if (!Array.isArray(arr) || arr.length === 0) return { value: null, delta: null };
+          const last = arr[arr.length - 1];
+          const value = parseFloat(last.sumOpenInterestValue) || null;
+          let delta = null;
+          if (arr.length >= 2) {
+            const first = parseFloat(arr[0].sumOpenInterestValue) || 0;
+            if (first > 0 && value != null) delta = ((value - first) / first) * 100;
+          }
+          return { value, delta };
+        } catch {
+          return { value: null, delta: null };
+        }
+      }
+
+      // Funding rates for all symbols (1 call)
+      async function getFundingRates() {
+        try {
+          const r = await fetch(FAPI_PREMIUM_INDEX);
+          const arr = await r.json();
+          if (!Array.isArray(arr)) return {};
+          const map = {};
+          arr.forEach((p) => {
+            const fr = parseFloat(p.lastFundingRate);
+            if (isFinite(fr)) map[p.symbol] = fr;
+          });
+          return map;
+        } catch (e) {
+          console.warn("Funding fetch failed", e);
+          return {};
+        }
+      }
+
       async function refreshData(targetSyms = null) {
         const target = targetSyms || myCoins;
         if (!target.length) return;
@@ -1341,11 +1387,15 @@
         document.getElementById("statusText").textContent = "Refreshing…";
 
         try {
+          // 1. All tickers (1 call)
           const tickers = await getTickers();
           allTickers = tickers;
           allTickersTime = Date.now();
 
-          // Which need klines? All if targetSyms given; else only missing/favorites
+          // 2. All funding rates (1 call)
+          const fundingMap = await getFundingRates();
+
+          // 3. Which need fresh klines?
           const toFetch = target.filter(
             (s) =>
               !coinData[s] ||
@@ -1355,20 +1405,21 @@
           );
           const fetchedSet = new Set(toFetch);
 
-          // Fetch klines in batches of 5
-          const BATCH = 5;
+          // 4. Klines + OI for new/favorite coins (batched)
+          const BATCH = 3;
           for (let i = 0; i < toFetch.length; i += BATCH) {
             const batch = toFetch.slice(i, i + BATCH);
             await Promise.all(
               batch.map(async (sym) => {
                 try {
-                  const k = await getKlines(sym);
+                  const [k, oi] = await Promise.all([getKlines(sym), getOI(sym)]);
                   const t = tickers[sym] || {};
                   const curVol = +(t.quoteVolume || 0);
                   const volChange =
                     k.avgVolume > 0
                       ? ((curVol - k.avgVolume) / k.avgVolume) * 100
                       : 0;
+                  const fr = fundingMap[sym];
                   coinData[sym] = {
                     sym: sym.replace("USDT", ""),
                     fullSym: sym,
@@ -1383,6 +1434,9 @@
                     volume24h: curVol,
                     volChange,
                     vsAvg: k.vsAvg,
+                    openInterest: oi.value,
+                    oiDelta: oi.delta,
+                    fundingRate: fr != null && isFinite(fr) ? fr : null,
                   };
                 } catch (e) {
                   console.warn("Skip", sym, e);
@@ -1390,25 +1444,39 @@
               }),
             );
             bar.style.width =
-              Math.min(100, ((i + batch.length) / toFetch.length) * 100) + "%";
+              Math.min(100, ((i + batch.length) / Math.max(toFetch.length, 1)) * 100) + "%";
           }
 
-          // Ticker-only update for already-cached coins
+          // 5. Ticker-only update for cached coins + funding refresh
           target.forEach((sym) => {
-            if (fetchedSet.has(sym)) return;
-            if (!coinData[sym]) return;
             const t = tickers[sym];
-            if (!t) return;
-            coinData[sym].price = +t.lastPrice;
-            coinData[sym].change24h = +t.priceChangePercent;
-            coinData[sym].volume24h = +t.quoteVolume;
-            if (coinData[sym].avgVolume) {
-              coinData[sym].volChange =
-                ((coinData[sym].volume24h - coinData[sym].avgVolume) /
-                  coinData[sym].avgVolume) *
-                100;
+            const c = coinData[sym];
+            if (!t || !c) return;
+            c.price = +t.lastPrice;
+            c.change24h = +t.priceChangePercent;
+            c.volume24h = +t.quoteVolume;
+            if (c.avgVolume) {
+              c.volChange = ((c.volume24h - c.avgVolume) / c.avgVolume) * 100;
             }
+            const fr = fundingMap[sym];
+            if (fr != null && isFinite(fr)) c.fundingRate = fr;
           });
+
+          // 6. Refresh OI for cached coins (cheap, 1 call each)
+          const cachedOI = target.filter((s) => coinData[s] && !fetchedSet.has(s));
+          const OI_BATCH = 5;
+          for (let i = 0; i < cachedOI.length; i += OI_BATCH) {
+            const batch = cachedOI.slice(i, i + OI_BATCH);
+            await Promise.all(
+              batch.map(async (sym) => {
+                try {
+                  const oi = await getOI(sym);
+                  if (oi.value != null) coinData[sym].openInterest = oi.value;
+                  if (oi.delta != null) coinData[sym].oiDelta = oi.delta;
+                } catch {}
+              }),
+            );
+          }
         } catch (e) {
           console.error(e);
         }
@@ -1432,37 +1500,62 @@
         if (mainTimer) clearInterval(mainTimer);
         if (watchTimer) clearInterval(watchTimer);
         if (!autoRefreshEnabled) {
-          document.getElementById("statusText").textContent =
-            "Auto-refresh off";
+          document.getElementById("statusText").textContent = "Auto-refresh off";
           return;
         }
         const mainMin = Math.max(1, parseInt(settings.refreshMin) || 60);
         const watchMin = Math.max(1, parseInt(settings.watchRefreshMin) || 15);
         mainTimer = setInterval(() => refreshData(null), mainMin * 60000);
         if (favorites.length > 0) {
-          watchTimer = setInterval(
-            () => refreshData(favorites),
-            watchMin * 60000,
-          );
+          watchTimer = setInterval(() => refreshData(favorites), watchMin * 60000);
         }
         document.getElementById("statusText").textContent =
           `Auto: ${mainMin}min / Watch: ${watchMin}min`;
       }
 
       function saveSettings() {
-        settings.avgDays = Math.max(
-          1, parseInt(document.getElementById("setAvgDays").value) || 35,
-        );
-        settings.refreshMin = Math.max(
-          1, parseInt(document.getElementById("setRefreshMin").value) || 60,
-        );
-        settings.watchRefreshMin = Math.max(
-          1, parseInt(document.getElementById("setWatchRefreshMin").value) || 15,
-        );
+        settings.avgDays = Math.max(1, parseInt(document.getElementById("setAvgDays").value) || 35);
+        settings.refreshMin = Math.max(1, parseInt(document.getElementById("setRefreshMin").value) || 60);
+        settings.watchRefreshMin = Math.max(1, parseInt(document.getElementById("setWatchRefreshMin").value) || 15);
         save();
         startTimers();
         closeAll();
         refreshData(null);
+      }
+
+      /* === CHIPS === */
+      function toggleChip(k) {
+        if (activeChips.has(k)) activeChips.delete(k);
+        else activeChips.add(k);
+        const el = document.getElementById("chip-" + k);
+        if (el) el.classList.toggle("on", activeChips.has(k));
+        render();
+      }
+
+      function clearChips() {
+        activeChips.clear();
+        document.querySelectorAll(".chip").forEach((el) => el.classList.remove("on"));
+        render();
+      }
+
+      function matchesActiveChips(c) {
+        if (!activeChips.size) return true;
+        for (const k of activeChips) {
+          const f = STRATEGY_FILTERS[k];
+          if (f && f.test(c)) return true;
+        }
+        return false;
+      }
+
+      function updateChipBadge(count) {
+        const el = document.getElementById("chipBadge");
+        if (!activeChips.size) {
+          el.classList.add("hidden");
+          return;
+        }
+        el.classList.remove("hidden");
+        el.textContent = `${count} match${count === 1 ? "" : "es"}`;
+        el.classList.toggle("zero", count === 0);
       }
 
       /* === TOP MOVERS === */
@@ -1536,9 +1629,7 @@
       }
 
       async function addTopMoversToTracker() {
-        if (!Object.keys(allTickers).length) {
-          await refreshMovers();
-        }
+        if (!Object.keys(allTickers).length) await refreshMovers();
         const { gainers, losers } = getTopMovers(10, 10);
         const picks = [...gainers, ...losers].map((t) => t.symbol);
         const added = picks.filter((s) => !myCoins.includes(s));
@@ -1553,8 +1644,7 @@
 
       async function loadTopMovers() {
         if (!Object.keys(allTickers).length) {
-          document.getElementById("statusText").textContent =
-            "Fetching market data…";
+          document.getElementById("statusText").textContent = "Fetching market data…";
           try {
             const arr = await fetchAllTickers();
             allTickers = Object.fromEntries(arr.map((t) => [t.symbol, t]));
@@ -1577,8 +1667,7 @@
 
       async function loadAllCrypto() {
         if (!Object.keys(allTickers).length) {
-          document.getElementById("statusText").textContent =
-            "Fetching market data…";
+          document.getElementById("statusText").textContent = "Fetching market data…";
           try {
             const arr = await fetchAllTickers();
             allTickers = Object.fromEntries(arr.map((t) => [t.symbol, t]));
@@ -1591,10 +1680,10 @@
           .filter((t) => isCryptoSymbol(t.symbol) && +t.quoteVolume >= 100000)
           .map((t) => t.symbol);
         const added = all.filter((s) => !myCoins.includes(s));
-        if (!added.length) return alert("All USDT pairs are already loaded.");
+        if (!added.length) return alert("All USDT-M perps are already loaded.");
         if (
           !confirm(
-            `Add ${added.length} USDT pairs? This fetches daily candles for all of them — may take 1-2 minutes.`,
+            `Add ${added.length} USDT-M perpetuals? This fetches klines + OI for all of them — may take 1-2 minutes.`,
           )
         )
           return;
@@ -1714,14 +1803,14 @@
       }
 
       const STRATEGIES = {
-        largecap: ["BTCUSDT","ETHUSDT","BNBUSDT","SOLUSDT","XRPUSDT","ADAUSDT","AVAXUSDT","DOTUSDT","MATICUSDT","LTCUSDT","LINKUSDT","UNIUSDT","TONUSDT","NEARUSDT","ICPUSDT"],
-        defi: ["AAVEUSDT","UNIUSDT","CRVUSDT","COMPUSDT","MKRUSDT","SUSHIUSDT","1INCHUSDT","BALUSDT","YFIUSDT","CVXUSDT","LDOUSDT","GMXUSDT","JUPUSDT","FXSUSDT","SNXUSDT"],
-        l2: ["ARBUSDT","OPUSDT","MATICUSDT","IMXUSDT","STRKUSDT","ZKUSDT","METISUSDT","STXUSDT","MANTAUSDT"],
-        ai: ["FETUSDT","OCEANUSDT","AGIXUSDT","GRTUSDT","BANDUSDT","TRBUSDT","RNDRUSDT","NMRUSDT","AIUSDT"],
-        gaming: ["AXSUSDT","SANDUSDT","MANAUSDT","GALAUSDT","ENJUSDT","TLMUSDT","YGGUSDT","ILVUSDT","PIXELUSDT","BEAMUSDT","MAGICUSDT"],
-        meme: ["DOGEUSDT","SHIBUSDT","PEPEUSDT","FLOKIUSDT","BONKUSDT","MEMEUSDT","TURBOUSDT","WIFUSDT","MOODENGUSDT","POPCATUSDT"],
-        privacy: ["XMRUSDT","ZECUSDT","SCRTUSDT","DASHUSDT"],
-        infra: ["LINKUSDT","DOTUSDT","ATOMUSDT","ICPUSDT","ARUSDT","ANKRUSDT","SCUSDT","API3USDT","PYTHUSDT","HBARUSDT","XLMUSDT"],
+        largecap: ["BTCUSDT","ETHUSDT","BNBUSDT","SOLUSDT","XRPUSDT","ADAUSDT","AVAXUSDT","DOTUSDT","POLUSDT","LTCUSDT","LINKUSDT","UNIUSDT","TONUSDT","NEARUSDT","ICPUSDT"],
+        defi: ["AAVEUSDT","UNIUSDT","CRVUSDT","COMPUSDT","MKRUSDT","SUSHIUSDT","1INCHUSDT","BALUSDT","YFIUSDT","CVXUSDT","LDOUSDT","GMXUSDT","JUPUSDT","SNXUSDT","PENDLEUSDT"],
+        l2: ["ARBUSDT","OPUSDT","POLUSDT","IMXUSDT","STRKUSDT","ZKUSDT","METISUSDT","STXUSDT","MANTAUSDT","TAIKOUSDT"],
+        ai: ["FETUSDT","GRTUSDT","BANDUSDT","TRBUSDT","RENDERUSDT","NMRUSDT","WLDUSDT","TAOUSDT","VIRTUALUSDT"],
+        gaming: ["AXSUSDT","SANDUSDT","MANAUSDT","GALAUSDT","ENJUSDT","YGGUSDT","ILVUSDT","PIXELUSDT","MAGICUSDT","APEUSDT"],
+        meme: ["DOGEUSDT","1000SHIBUSDT","1000PEPEUSDT","1000FLOKIUSDT","1000BONKUSDT","WIFUSDT","MOODENGUSDT","POPCATUSDT","1000TURBOUSDT","NEIROUSDT"],
+        privacy: ["ZECUSDT","DASHUSDT","DUSKUSDT"],
+        infra: ["LINKUSDT","DOTUSDT","ATOMUSDT","ICPUSDT","ARUSDT","API3USDT","PYTHUSDT","HBARUSDT","XLMUSDT","FILUSDT"],
       };
 
       function addStrategy() {
@@ -1729,14 +1818,13 @@
         if (!pick) return alert("Select a pack first.");
         const syms = STRATEGIES[pick] || [];
         const added = syms.filter((s) => !myCoins.includes(s));
-        if (!added.length)
-          return alert("All coins in this pack are already added.");
+        if (!added.length) return alert("All coins in this pack are already added.");
         myCoins.push(...added);
         document.getElementById("strategyPick").value = "";
         save();
         renderCoinList();
         refreshData(added);
-        alert(`Added ${added.length} coin(s).`);
+        alert(`Added ${added.length} coin(s). Some may be skipped if delisted on futures.`);
       }
 
       function bulkAdd() {
@@ -1834,9 +1922,7 @@
         const price = parseFloat(document.getElementById("fp-" + sym).value) || 0;
         const usdt = parseFloat(document.getElementById("fu-" + sym).value) || 0;
         if (price > 0 && usdt > 0)
-          document.getElementById("fa-" + sym).value = (
-            usdt / price
-          ).toFixed(8);
+          document.getElementById("fa-" + sym).value = (usdt / price).toFixed(8);
       }
 
       function savePosition(sym, e) {
@@ -1855,8 +1941,7 @@
       function sellPosition(sym, e) {
         if (e) e.stopPropagation();
         if (!positions[sym]) return;
-        if (!confirm("Mark " + sym + " as closed? This clears the position."))
-          return;
+        if (!confirm("Mark " + sym + " as closed? This clears the position.")) return;
         delete positions[sym];
         save();
         render();
@@ -1874,25 +1959,33 @@
       function render() {
         const tbody = document.getElementById("tbody");
         const q = document.getElementById("search").value.toUpperCase();
-        let rows = myCoins
-          .filter((s) => s.includes(q))
-          .filter((s) => !showFavOnly || favorites.includes(s))
-          .map((s) => coinData[s])
-          .filter(Boolean);
-        const colKeys = [
-          "sym", "vsAvg", "volChange", "change24h", "change7d",
-          "change30d", "price", "avgPrice", "avgHigh", "avgLow", "volume24h",
-        ];
+
+        // All tracked coins with data
+        const allCoins = myCoins.map((s) => coinData[s]).filter(Boolean);
+
+        // 1) Apply strategy chips
+        const chipFiltered = allCoins.filter((c) => matchesActiveChips(c));
+        updateChipBadge(chipFiltered.length);
+
+        // 2) Apply text filter + watchlist
+        let rows = chipFiltered
+          .filter((c) => c.fullSym.toUpperCase().includes(q) || c.sym.toUpperCase().includes(q))
+          .filter((c) => !showFavOnly || favorites.includes(c.fullSym));
+
+        // 3) Sort
         rows.sort((a, b) => {
           if (sortCol === 0)
             return sortAsc
               ? a.sym.localeCompare(b.sym)
               : b.sym.localeCompare(a.sym);
-          const k = colKeys[sortCol];
-          const A = +a[k] || 0,
-            B = +b[k] || 0;
+          const k = COL_KEYS[sortCol];
+          if (!k) return 0;
+          const A = +a[k] || 0;
+          const B = +b[k] || 0;
           return sortAsc ? A - B : B - A;
         });
+
+        // 4) Update headers with sort indicators
         document.querySelectorAll("#thead th").forEach((th, i) => {
           const base =
             th.getAttribute("data-label") ||
@@ -1904,11 +1997,19 @@
               ? `<span style="color:#539bf5;margin-left:2px">${sortAsc ? "↑" : "↓"}</span>`
               : "");
         });
+
+        // 5) Empty state
         if (!rows.length) {
-          tbody.innerHTML = `<tr class="loading-row"><td colspan="12"><div class="empty-state">${myCoins.length ? "No results match your filter." : "<strong>Welcome!</strong> Loading top movers or add coins via <strong>Manage</strong>."}</div></td></tr>`;
+          tbody.innerHTML = `<tr class="loading-row"><td colspan="${TOTAL_COLS}"><div class="empty-state">${
+            myCoins.length
+              ? "No results match your filters."
+              : "<strong>Welcome!</strong> Loading top movers or add coins via <strong>Manage</strong>."
+          }</div></td></tr>`;
           applyColVis();
           return;
         }
+
+        // 6) Render rows
         tbody.innerHTML = rows
           .map((c) => {
             const sym = c.sym,
@@ -1922,11 +2023,23 @@
             const pos = positions[sym];
             const isOpen = openSym === sym;
             const posType = pos?.type || "long";
+            const tradeUrl = FUTURES_TRADE_URL(full);
+
+            const oiHTML = c.openInterest != null ? fmtVol(c.openInterest) : '<span class="zero">—</span>';
+            const oiDeltaHTML =
+              c.oiDelta != null && isFinite(c.oiDelta)
+                ? `<span class="${pctClass(c.oiDelta)}">${pctStr(c.oiDelta)}</span>`
+                : '<span class="zero">—</span>';
+            const frHTML =
+              c.fundingRate != null && isFinite(c.fundingRate)
+                ? `<span class="${c.fundingRate > 0 ? "pos" : c.fundingRate < 0 ? "neg" : "zero"}">${(c.fundingRate * 100).toFixed(4)}%</span>`
+                : '<span class="zero">—</span>';
+
             return `
       <tr class="data-row" onclick="toggleRow('${sym}')">
         <td><div class="sym-cell">
           <button class="star-btn${isFav ? " on" : ""}" onclick="toggleStar('${full}',event)">${isFav ? "★" : "☆"}</button>
-          <a class="sym-link" onclick="event.stopPropagation();window.open('https://www.binance.com/en/futures/${full}','_blank')" href="https://www.binance.com/en/futures/${full}" target="_blank">${sym}<svg viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a>
+          <a class="sym-link" onclick="event.stopPropagation();window.open('${tradeUrl}','_blank')" href="${tradeUrl}" target="_blank">${sym}<svg viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a>
         </div></td>
         <td class="${pctClass(c.vsAvg)}">${pctStr(c.vsAvg)}</td>
         <td class="${pctClass(c.volChange)}">${pctStr(c.volChange)}</td>
@@ -1938,10 +2051,13 @@
         <td>${fmtPrice(c.avgHigh)}</td>
         <td>${fmtPrice(c.avgLow)}</td>
         <td>${fmtVol(c.volume24h)}</td>
+        <td>${oiHTML}</td>
+        <td>${oiDeltaHTML}</td>
+        <td>${frHTML}</td>
         <td>${profHTML}</td>
       </tr>
       <tr class="expand-row" style="display:${isOpen ? "table-row" : "none"}" id="exp-${sym}">
-        <td colspan="12"><div class="expand-inner">
+        <td colspan="${TOTAL_COLS}"><div class="expand-inner">
           <h4>Position — ${sym} <span style="font-size:10px;color:var(--dim);margin-left:6px">(${posType.toUpperCase()})</span></h4>
           <div class="pos-grid">
             <div class="pos-field"><label>Entry price ($)</label><input type="number" id="fp-${sym}" value="${pos?.entryPrice || c.price}" step="any" oninput="calcAmtFromUsdt('${sym}')" /></div>
@@ -1961,6 +2077,7 @@
       </tr>`;
           })
           .join("");
+
         applyColVis();
         updateAlertDot();
       }
@@ -1980,9 +2097,7 @@
 
       /* === COLUMNS === */
       function buildColToggles() {
-        document.getElementById("colToggles").innerHTML = Object.entries(
-          COL_LABELS,
-        )
+        document.getElementById("colToggles").innerHTML = Object.entries(COL_LABELS)
           .map(
             ([k, label]) =>
               `<label class="col-toggle"><input type="checkbox" ${visibleCols[k] ? "checked" : ""} onchange="toggleCol('${k}',this.checked)" /> ${label}</label>`,
@@ -2005,11 +2120,12 @@
             .querySelectorAll(`#tbody td:nth-child(${idx + 1})`)
             .forEach((td) => (td.style.display = show ? "" : "none"));
         });
+        // Profit column at index 14
         const ptSh = visibleCols.profit;
-        const ptH = document.querySelectorAll("#thead th")[11];
+        const ptH = document.querySelectorAll("#thead th")[14];
         if (ptH) ptH.style.display = ptSh ? "" : "none";
         document
-          .querySelectorAll("#tbody td:nth-child(12)")
+          .querySelectorAll("#tbody td:nth-child(15)")
           .forEach((td) => (td.style.display = ptSh ? "" : "none"));
       }
 
@@ -2042,9 +2158,7 @@
       }
 
       function closeAll() {
-        document
-          .querySelectorAll(".overlay")
-          .forEach((o) => o.classList.remove("open"));
+        document.querySelectorAll(".overlay").forEach((o) => o.classList.remove("open"));
       }
       document.addEventListener("keydown", (e) => {
         if (e.key === "Escape") closeAll();
@@ -2060,8 +2174,6 @@
           return;
         }
         all.forEach((c) => {
-          if (c.volchange !== undefined && c.volChange === undefined)
-            c.volChange = c.volchange;
           if (c.volChange === undefined) c.volChange = 0;
           if (c.vsAvg === undefined) c.vsAvg = 0;
         });
@@ -2094,9 +2206,7 @@
           if (best) coinScores.set(c.sym, best);
         });
 
-        const hits = Array.from(coinScores.values()).sort(
-          (a, b) => b.score - a.score,
-        );
+        const hits = Array.from(coinScores.values()).sort((a, b) => b.score - a.score);
 
         if (notifEnabled && Notification.permission === "granted") {
           const newSyms = hits.filter(
@@ -2112,9 +2222,7 @@
         lastScanHits = hits.map((h) => ({ sym: h.coin.sym, tag: h.tag }));
         save();
 
-        document.getElementById("scanDot").style.display = hits.length
-          ? "block"
-          : "none";
+        document.getElementById("scanDot").style.display = hits.length ? "block" : "none";
         if (!hits.length) {
           el.innerHTML =
             '<div style="text-align:center;padding:14px;color:var(--dim);font-size:12px">No coins match any strategy.<br><small>Try adding more coins or wait for market moves.</small></div>';
@@ -2129,7 +2237,7 @@
               const scoreColor =
                 h.score > 15 ? "#da3633" : h.score > 8 ? "#e3b341" : "#26a641";
               const tagClass = h.tag === "LONG" ? "tag-long" : "tag-short";
-              const binanceUrl = `https://www.binance.com/en/trade/${c.fullSym}?type=spot`;
+              const binanceUrl = FUTURES_TRADE_URL(c.fullSym);
               return `<div class="scan-card">
         <div class="sc-header">
           <a class="sc-sym" href="${binanceUrl}" target="_blank" onclick="event.stopPropagation()">${c.sym}</a>
@@ -2140,7 +2248,7 @@
         </div>
         <div class="sc-grid">
           <div><div style="color:var(--dim)">24h</div><div class="sc-val ${c.change24h < 0 ? "neg" : "pos"}">${pctStr(c.change24h)}</div></div>
-          <div><div style="color:var(--dim)">Vol Spike</div><div class="sc-val" style="color:#e3b341">+${c.volChange.toFixed(0)}%</div></div>
+          <div><div style="color:var(--dim)">Vol Spike</div><div class="sc-val" style="color:#e3b341">+${(c.volChange || 0).toFixed(0)}%</div></div>
           <div><div style="color:var(--dim)">vs Avg</div><div class="sc-val ${c.vsAvg < 0 ? "neg" : "pos"}">${pctStr(c.vsAvg)}</div></div>
         </div>
         <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;padding-top:6px;border-top:1px solid var(--border)">
@@ -2157,12 +2265,10 @@
 
       /* === EXPORT / IMPORT === */
       function exportData() {
-        const blob = new Blob([localStorage.getItem(CACHE_KEY)], {
-          type: "application/json",
-        });
+        const blob = new Blob([localStorage.getItem(CACHE_KEY)], { type: "application/json" });
         const a = document.createElement("a");
         a.href = URL.createObjectURL(blob);
-        a.download = "tracker_backup.json";
+        a.download = "futures_tracker_backup.json";
         a.click();
       }
 
@@ -2185,8 +2291,7 @@
 
       /* === AUTO-BOOTSTRAP === */
       async function autoBootstrap() {
-        document.getElementById("statusText").textContent =
-          "Fetching market data…";
+        document.getElementById("statusText").textContent = "Fetching market data…";
         try {
           const arr = await fetchAllTickers();
           allTickers = Object.fromEntries(arr.map((t) => [t.symbol, t]));
@@ -2201,10 +2306,9 @@
           refreshData(null);
         } catch (e) {
           console.error(e);
-          document.getElementById("statusText").textContent =
-            "Error — click Refresh";
+          document.getElementById("statusText").textContent = "Error — click Refresh";
           document.getElementById("tbody").innerHTML =
-            '<tr class="loading-row"><td colspan="12"><div class="empty-state">Failed to fetch market data.<br>Check your connection and hit <strong>Refresh</strong>.</div></td></tr>';
+            '<tr class="loading-row"><td colspan="15"><div class="empty-state">Failed to fetch futures market data.<br>Check your connection and hit <strong>Refresh</strong>.</div></td></tr>';
         }
       }
 
