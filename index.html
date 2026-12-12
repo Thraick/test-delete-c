@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Futures Tracker</title>
+    <title>Tracker</title>
     <script src="https://cdn.jsdelivr.net/npm/luxon@3.4.4/build/global/luxon.min.js"></script>
     <style>
       * {
@@ -70,16 +70,6 @@
         stroke-width: 2;
         stroke-linecap: round;
         stroke-linejoin: round;
-      }
-      .futures-badge {
-        font-size: 9px;
-        font-weight: 700;
-        letter-spacing: 0.06em;
-        padding: 2px 5px;
-        border-radius: 3px;
-        background: rgba(227, 179, 65, 0.15);
-        color: var(--gold);
-        margin-left: 2px;
       }
       .spacer {
         flex: 1;
@@ -712,7 +702,6 @@
             <polyline points="16 7 22 7 22 13" />
           </svg>
           Tracker
-          <span class="futures-badge">FUTURES</span>
         </span>
         <div class="search-wrap">
           <svg viewBox="0 0 24 24">
@@ -824,9 +813,8 @@
       <div class="panel" id="moversPanel" style="width: 460px">
         <h3>📈 Top Movers (24h)</h3>
         <p style="font-size: 11px; color: var(--dim); margin-bottom: 12px">
-          Auto-pulled from all Binance <strong>USDⓈ-M perpetual futures</strong>
-          (stablecoins/quarterlies filtered). Star a symbol to keep tracking it
-          across refreshes.
+          Auto-pulled from all Binance USDT crypto pairs (stablecoins/fiat
+          filtered). Star a symbol to keep tracking it across refreshes.
         </p>
         <div style="display: flex; gap: 6px; margin-bottom: 12px">
           <button
@@ -899,7 +887,7 @@
           style="width: 100%; justify-content: center"
           onclick="loadAllCrypto()"
         >
-          🌐 Load All USDT-M Perps
+          🌐 Load All USDT Pairs
         </button>
         <div class="sep"></div>
         <div class="panel-section">Strategy packs</div>
@@ -1121,14 +1109,7 @@
 
     <script>
       const { DateTime } = luxon;
-
-      // === Binance USDⓈ-M Futures endpoints ===
-      const FAPI = "https://fapi.binance.com";
-      const FAPI_TICKER = FAPI + "/fapi/v1/ticker/24hr";
-      const FAPI_KLINES = FAPI + "/fapi/v1/klines";
-      const FUTURES_TRADE_URL = (sym) => `https://www.binance.com/en/futures/${sym}`;
-
-      const CACHE_KEY = "tracker_futures_v1";
+      const CACHE_KEY = "tracker_v4";
       let coinData = {},
         positions = {},
         myCoins = [],
@@ -1168,13 +1149,10 @@
         "EUR", "GBP", "TRY", "BRL", "AUD", "BIDR", "IDRT", "RUB", "UAH",
         "NGN", "ZAR", "PLN", "RON", "ARS", "JPY", "AEUR",
       ]);
-      // Futures leveraged tokens don't exist, but keep for safety
       const LEVERAGED_RE = /(UP|DOWN|BULL|BEAR)$/;
 
       function isCryptoSymbol(sym) {
         if (!sym || !sym.endsWith("USDT")) return false;
-        // Futures quarterlies contain "_" (e.g. BTCUSDT_241227) — exclude
-        if (sym.includes("_")) return false;
         const base = sym.slice(0, -4);
         if (!base) return false;
         if (STABLE_BASES.has(base)) return false;
@@ -1313,9 +1291,8 @@
       const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
       async function fetchAllTickers() {
-        const r = await fetch(FAPI_TICKER);
+        const r = await fetch("https://api.binance.com/api/v3/ticker/24hr");
         const arr = await r.json();
-        if (!Array.isArray(arr)) throw new Error("Bad ticker response");
         return arr;
       }
 
@@ -1327,7 +1304,7 @@
       async function getKlines(sym) {
         const days = settings.avgDays || 35;
         const r = await fetch(
-          `${FAPI_KLINES}?symbol=${sym}&interval=1d&limit=${days + 1}`,
+          `https://api.binance.com/api/v3/klines?symbol=${sym}&interval=1d&limit=${days + 1}`,
         );
         const k = await r.json();
         if (!Array.isArray(k) || k.length < 2) throw new Error("bad klines");
@@ -1614,10 +1591,10 @@
           .filter((t) => isCryptoSymbol(t.symbol) && +t.quoteVolume >= 100000)
           .map((t) => t.symbol);
         const added = all.filter((s) => !myCoins.includes(s));
-        if (!added.length) return alert("All USDT-M perps are already loaded.");
+        if (!added.length) return alert("All USDT pairs are already loaded.");
         if (
           !confirm(
-            `Add ${added.length} USDT-M perpetuals? This fetches daily candles for all of them — may take 1-2 minutes.`,
+            `Add ${added.length} USDT pairs? This fetches daily candles for all of them — may take 1-2 minutes.`,
           )
         )
           return;
@@ -1736,16 +1713,15 @@
         refreshData([sym]);
       }
 
-      // Futures-friendly packs (invalid/delisted symbols are skipped automatically)
       const STRATEGIES = {
-        largecap: ["BTCUSDT","ETHUSDT","BNBUSDT","SOLUSDT","XRPUSDT","ADAUSDT","AVAXUSDT","DOTUSDT","POLUSDT","LTCUSDT","LINKUSDT","UNIUSDT","TONUSDT","NEARUSDT","ICPUSDT"],
-        defi: ["AAVEUSDT","UNIUSDT","CRVUSDT","COMPUSDT","MKRUSDT","SUSHIUSDT","1INCHUSDT","BALUSDT","YFIUSDT","CVXUSDT","LDOUSDT","GMXUSDT","JUPUSDT","SNXUSDT","PENDLEUSDT"],
-        l2: ["ARBUSDT","OPUSDT","POLUSDT","IMXUSDT","STRKUSDT","ZKUSDT","METISUSDT","STXUSDT","MANTAUSDT","TAIKOUSDT"],
-        ai: ["FETUSDT","GRTUSDT","BANDUSDT","TRBUSDT","RENDERUSDT","NMRUSDT","WLDUSDT","TAOUSDT","VIRTUALUSDT"],
-        gaming: ["AXSUSDT","SANDUSDT","MANAUSDT","GALAUSDT","ENJUSDT","YGGUSDT","ILVUSDT","PIXELUSDT","MAGICUSDT","APEUSDT"],
-        meme: ["DOGEUSDT","1000SHIBUSDT","1000PEPEUSDT","1000FLOKIUSDT","1000BONKUSDT","WIFUSDT","MOODENGUSDT","POPCATUSDT","1000TURBOUSDT","NEIROUSDT"],
-        privacy: ["ZECUSDT","DASHUSDT","DUSKUSDT"],
-        infra: ["LINKUSDT","DOTUSDT","ATOMUSDT","ICPUSDT","ARUSDT","API3USDT","PYTHUSDT","HBARUSDT","XLMUSDT","FILUSDT"],
+        largecap: ["BTCUSDT","ETHUSDT","BNBUSDT","SOLUSDT","XRPUSDT","ADAUSDT","AVAXUSDT","DOTUSDT","MATICUSDT","LTCUSDT","LINKUSDT","UNIUSDT","TONUSDT","NEARUSDT","ICPUSDT"],
+        defi: ["AAVEUSDT","UNIUSDT","CRVUSDT","COMPUSDT","MKRUSDT","SUSHIUSDT","1INCHUSDT","BALUSDT","YFIUSDT","CVXUSDT","LDOUSDT","GMXUSDT","JUPUSDT","FXSUSDT","SNXUSDT"],
+        l2: ["ARBUSDT","OPUSDT","MATICUSDT","IMXUSDT","STRKUSDT","ZKUSDT","METISUSDT","STXUSDT","MANTAUSDT"],
+        ai: ["FETUSDT","OCEANUSDT","AGIXUSDT","GRTUSDT","BANDUSDT","TRBUSDT","RNDRUSDT","NMRUSDT","AIUSDT"],
+        gaming: ["AXSUSDT","SANDUSDT","MANAUSDT","GALAUSDT","ENJUSDT","TLMUSDT","YGGUSDT","ILVUSDT","PIXELUSDT","BEAMUSDT","MAGICUSDT"],
+        meme: ["DOGEUSDT","SHIBUSDT","PEPEUSDT","FLOKIUSDT","BONKUSDT","MEMEUSDT","TURBOUSDT","WIFUSDT","MOODENGUSDT","POPCATUSDT"],
+        privacy: ["XMRUSDT","ZECUSDT","SCRTUSDT","DASHUSDT"],
+        infra: ["LINKUSDT","DOTUSDT","ATOMUSDT","ICPUSDT","ARUSDT","ANKRUSDT","SCUSDT","API3USDT","PYTHUSDT","HBARUSDT","XLMUSDT"],
       };
 
       function addStrategy() {
@@ -1760,7 +1736,7 @@
         save();
         renderCoinList();
         refreshData(added);
-        alert(`Added ${added.length} coin(s). Some may be skipped if delisted on futures.`);
+        alert(`Added ${added.length} coin(s).`);
       }
 
       function bulkAdd() {
@@ -1946,12 +1922,11 @@
             const pos = positions[sym];
             const isOpen = openSym === sym;
             const posType = pos?.type || "long";
-            const tradeUrl = FUTURES_TRADE_URL(full);
             return `
       <tr class="data-row" onclick="toggleRow('${sym}')">
         <td><div class="sym-cell">
           <button class="star-btn${isFav ? " on" : ""}" onclick="toggleStar('${full}',event)">${isFav ? "★" : "☆"}</button>
-          <a class="sym-link" onclick="event.stopPropagation();window.open('${tradeUrl}','_blank')" href="${tradeUrl}" target="_blank">${sym}<svg viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a>
+          <a class="sym-link" onclick="event.stopPropagation();window.open('https://www.binance.com/en/futures/${full}','_blank')" href="https://www.binance.com/en/futures/${full}" target="_blank">${sym}<svg viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a>
         </div></td>
         <td class="${pctClass(c.vsAvg)}">${pctStr(c.vsAvg)}</td>
         <td class="${pctClass(c.volChange)}">${pctStr(c.volChange)}</td>
@@ -2154,7 +2129,7 @@
               const scoreColor =
                 h.score > 15 ? "#da3633" : h.score > 8 ? "#e3b341" : "#26a641";
               const tagClass = h.tag === "LONG" ? "tag-long" : "tag-short";
-              const binanceUrl = FUTURES_TRADE_URL(c.fullSym);
+              const binanceUrl = `https://www.binance.com/en/trade/${c.fullSym}?type=spot`;
               return `<div class="scan-card">
         <div class="sc-header">
           <a class="sc-sym" href="${binanceUrl}" target="_blank" onclick="event.stopPropagation()">${c.sym}</a>
@@ -2187,7 +2162,7 @@
         });
         const a = document.createElement("a");
         a.href = URL.createObjectURL(blob);
-        a.download = "futures_tracker_backup.json";
+        a.download = "tracker_backup.json";
         a.click();
       }
 
@@ -2229,7 +2204,7 @@
           document.getElementById("statusText").textContent =
             "Error — click Refresh";
           document.getElementById("tbody").innerHTML =
-            '<tr class="loading-row"><td colspan="12"><div class="empty-state">Failed to fetch futures market data.<br>Check your connection and hit <strong>Refresh</strong>.</div></td></tr>';
+            '<tr class="loading-row"><td colspan="12"><div class="empty-state">Failed to fetch market data.<br>Check your connection and hit <strong>Refresh</strong>.</div></td></tr>';
         }
       }
 
