@@ -6,753 +6,298 @@
     <title>Futures Tracker</title>
     <script src="https://cdn.jsdelivr.net/npm/luxon@3.4.4/build/global/luxon.min.js"></script>
     <style>
-      * {
-        box-sizing: border-box;
-        margin: 0;
-        padding: 0;
-      }
+      * { box-sizing: border-box; margin: 0; padding: 0; }
       body {
-        font-family:
-          "Inter",
-          system-ui,
-          -apple-system,
-          sans-serif;
+        font-family: "Inter", system-ui, -apple-system, sans-serif;
         background: #0b0e11;
         color: #e6edf3;
         min-height: 100vh;
         line-height: 1.4;
       }
       :root {
-        --green: #26a641;
-        --red: #da3633;
-        --blue: #388bfd;
-        --gold: #e3b341;
-        --border: #2d333b;
-        --surface: #12171d;
-        --surface2: #1a2028;
-        --dim: #768390;
-        --accent: #539bf5;
+        --green: #26a641; --red: #da3633; --blue: #388bfd; --gold: #e3b341;
+        --border: #2d333b; --surface: #12171d; --surface2: #1a2028;
+        --dim: #768390; --accent: #539bf5;
       }
-
-      .app {
-        display: flex;
-        flex-direction: column;
-        height: 100vh;
-      }
+      .app { display: flex; flex-direction: column; height: 100vh; }
       .topbar {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        padding: 10px 16px;
-        background: var(--surface);
-        border-bottom: 1px solid var(--border);
-        flex-wrap: wrap;
-        position: sticky;
-        top: 0;
-        z-index: 100;
-        min-height: 48px;
+        display: flex; align-items: center; gap: 8px; padding: 10px 16px;
+        background: var(--surface); border-bottom: 1px solid var(--border);
+        flex-wrap: wrap; position: sticky; top: 0; z-index: 100; min-height: 48px;
       }
       .topbar .logo {
-        display: flex;
-        align-items: center;
-        gap: 7px;
-        font-weight: 700;
-        font-size: 15px;
-        color: #fff;
-        white-space: nowrap;
-        margin-right: 4px;
+        display: flex; align-items: center; gap: 7px; font-weight: 700;
+        font-size: 15px; color: #fff; white-space: nowrap; margin-right: 4px;
       }
       .topbar .logo svg {
-        width: 18px;
-        height: 18px;
-        stroke: var(--accent);
-        fill: none;
-        stroke-width: 2;
-        stroke-linecap: round;
-        stroke-linejoin: round;
+        width: 18px; height: 18px; stroke: var(--accent); fill: none;
+        stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
       }
       .futures-badge {
-        font-size: 9px;
-        font-weight: 700;
-        letter-spacing: 0.06em;
-        padding: 2px 5px;
-        border-radius: 3px;
-        background: rgba(227, 179, 65, 0.15);
-        color: var(--gold);
-        margin-left: 2px;
+        font-size: 9px; font-weight: 700; letter-spacing: 0.06em;
+        padding: 2px 5px; border-radius: 3px;
+        background: rgba(227, 179, 65, 0.15); color: var(--gold); margin-left: 2px;
       }
-      .spacer {
-        flex: 1;
-      }
+      .spacer { flex: 1; }
       .status-dot {
-        width: 7px;
-        height: 7px;
-        border-radius: 50%;
-        background: var(--green);
-        display: inline-block;
-        margin-right: 4px;
+        width: 7px; height: 7px; border-radius: 50%;
+        background: var(--green); display: inline-block; margin-right: 4px;
       }
-      .status-text {
-        font-size: 11px;
-        color: var(--dim);
-        white-space: nowrap;
-      }
-
+      .status-text { font-size: 11px; color: var(--dim); white-space: nowrap; }
       .btn {
-        display: inline-flex;
-        align-items: center;
-        gap: 5px;
-        padding: 6px 12px;
-        border: 1px solid var(--border);
-        border-radius: 6px;
-        font-size: 12px;
-        font-weight: 500;
-        cursor: pointer;
-        transition: all 0.15s;
-        white-space: nowrap;
-        background: var(--surface2);
-        color: #e6edf3;
-        font-family: inherit;
+        display: inline-flex; align-items: center; gap: 5px;
+        padding: 6px 12px; border: 1px solid var(--border); border-radius: 6px;
+        font-size: 12px; font-weight: 500; cursor: pointer;
+        transition: all 0.15s; white-space: nowrap;
+        background: var(--surface2); color: #e6edf3; font-family: inherit;
       }
-      .btn:hover {
-        border-color: #539bf5;
-        background: #1c2530;
-      }
-      .btn:active {
-        transform: scale(0.97);
-      }
-      .btn-accent {
-        background: #1f6feb;
-        border-color: #1f6feb;
-        color: #fff;
-      }
-      .btn-accent:hover {
-        background: #388bfd;
-        border-color: #388bfd;
-      }
-      .btn-green {
-        background: #1a7f37;
-        border-color: #1a7f37;
-        color: #fff;
-      }
-      .btn-green:hover {
-        background: #26a641;
-        border-color: #26a641;
-      }
-      .btn-red {
-        background: #b62324;
-        border-color: #b62324;
-        color: #fff;
-      }
-      .btn-red:hover {
-        background: #da3633;
-        border-color: #da3633;
-      }
-      .btn-gold {
-        background: #9e6a03;
-        border-color: #9e6a03;
-        color: #fff;
-      }
-      .btn-gold:hover {
-        background: #e3b341;
-        border-color: #e3b341;
-        color: #0b0e11;
-      }
-      .btn-sm {
-        padding: 4px 8px;
-        font-size: 11px;
-        border-radius: 4px;
-      }
+      .btn:hover { border-color: #539bf5; background: #1c2530; }
+      .btn:active { transform: scale(0.97); }
+      .btn-accent { background: #1f6feb; border-color: #1f6feb; color: #fff; }
+      .btn-accent:hover { background: #388bfd; border-color: #388bfd; }
+      .btn-green { background: #1a7f37; border-color: #1a7f37; color: #fff; }
+      .btn-green:hover { background: #26a641; border-color: #26a641; }
+      .btn-red { background: #b62324; border-color: #b62324; color: #fff; }
+      .btn-red:hover { background: #da3633; border-color: #da3633; }
+      .btn-gold { background: #9e6a03; border-color: #9e6a03; color: #fff; }
+      .btn-gold:hover { background: #e3b341; border-color: #e3b341; color: #0b0e11; }
+      .btn-sm { padding: 4px 8px; font-size: 11px; border-radius: 4px; }
       .btn-icon {
-        padding: 6px 7px;
-        border-radius: 6px;
-        background: transparent;
-        border: 1px solid var(--border);
-        cursor: pointer;
-        color: #e6edf3;
-        display: inline-flex;
-        align-items: center;
+        padding: 6px 7px; border-radius: 6px; background: transparent;
+        border: 1px solid var(--border); cursor: pointer; color: #e6edf3;
+        display: inline-flex; align-items: center;
       }
-      .btn-icon:hover {
-        background: var(--surface2);
-        border-color: #539bf5;
-      }
+      .btn-icon:hover { background: var(--surface2); border-color: #539bf5; }
       .btn-icon svg {
-        width: 15px;
-        height: 15px;
-        stroke: currentColor;
-        fill: none;
-        stroke-width: 2;
-        stroke-linecap: round;
-        stroke-linejoin: round;
+        width: 15px; height: 15px; stroke: currentColor; fill: none;
+        stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
       }
-
-      .search-wrap {
-        position: relative;
-        display: flex;
-        align-items: center;
-      }
+      .search-wrap { position: relative; display: flex; align-items: center; }
       .search-wrap svg {
-        position: absolute;
-        left: 8px;
-        width: 13px;
-        height: 13px;
-        stroke: var(--dim);
-        fill: none;
-        stroke-width: 2;
-        stroke-linecap: round;
-        stroke-linejoin: round;
-        pointer-events: none;
+        position: absolute; left: 8px; width: 13px; height: 13px;
+        stroke: var(--dim); fill: none; stroke-width: 2;
+        stroke-linecap: round; stroke-linejoin: round; pointer-events: none;
       }
       #search {
-        padding: 6px 8px 6px 26px;
-        border-radius: 6px;
-        border: 1px solid var(--border);
-        background: #0b0e11;
-        color: #e6edf3;
-        font-size: 12px;
-        width: 150px;
-        font-family: inherit;
+        padding: 6px 8px 6px 26px; border-radius: 6px;
+        border: 1px solid var(--border); background: #0b0e11; color: #e6edf3;
+        font-size: 12px; width: 150px; font-family: inherit;
       }
-      #search:focus {
-        outline: none;
-        border-color: var(--accent);
-      }
-
-      .content {
-        flex: 1;
-        overflow: auto;
-        padding: 12px 16px;
-      }
+      #search:focus { outline: none; border-color: var(--accent); }
+      .content { flex: 1; overflow: auto; padding: 12px 16px; }
       .progress-bar {
-        height: 2px;
-        background: var(--accent);
-        width: 0%;
-        transition: width 0.3s ease;
-        border-radius: 1px;
-        margin-bottom: 10px;
+        height: 2px; background: var(--accent); width: 0%;
+        transition: width 0.3s ease; border-radius: 1px; margin-bottom: 10px;
       }
-
-      /* ==== STRATEGY CHIPS ==== */
       .chip-bar {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        padding: 8px 0 10px;
-        flex-wrap: wrap;
+        display: flex; align-items: center; gap: 6px;
+        padding: 8px 0 10px; flex-wrap: wrap;
       }
       .chip {
-        display: inline-flex;
-        align-items: center;
-        gap: 5px;
-        padding: 5px 10px;
-        border-radius: 14px;
-        border: 1px solid var(--border);
-        background: var(--surface2);
-        color: #c9d1d9;
-        font-size: 11px;
-        font-weight: 500;
-        cursor: pointer;
-        white-space: nowrap;
-        font-family: inherit;
-        transition: all 0.12s;
+        display: inline-flex; align-items: center; gap: 5px;
+        padding: 5px 10px; border-radius: 14px;
+        border: 1px solid var(--border); background: var(--surface2);
+        color: #c9d1d9; font-size: 11px; font-weight: 500; cursor: pointer;
+        white-space: nowrap; font-family: inherit; transition: all 0.12s;
       }
-      .chip:hover {
-        border-color: var(--accent);
-        color: #fff;
-      }
+      .chip:hover { border-color: var(--accent); color: #fff; }
       .chip.on {
-        background: rgba(83, 155, 245, 0.15);
-        border-color: var(--accent);
-        color: #79b8ff;
-        box-shadow: 0 0 0 1px rgba(83, 155, 245, 0.25) inset;
+        background: rgba(83, 155, 245, 0.15); border-color: var(--accent);
+        color: #79b8ff; box-shadow: 0 0 0 1px rgba(83, 155, 245, 0.25) inset;
       }
-      .chip-clear {
-        background: transparent;
-        color: var(--dim);
-        border-color: transparent;
-      }
-      .chip-clear:hover {
-        color: var(--red);
-        border-color: var(--red);
-      }
+      .chip-clear { background: transparent; color: var(--dim); border-color: transparent; }
+      .chip-clear:hover { color: var(--red); border-color: var(--red); }
       .chip-badge {
-        font-size: 10px;
-        padding: 3px 8px;
-        border-radius: 10px;
-        background: var(--accent);
-        color: #fff;
-        font-weight: 600;
-        margin-left: auto;
-        letter-spacing: 0.02em;
+        font-size: 10px; padding: 3px 8px; border-radius: 10px;
+        background: var(--accent); color: #fff; font-weight: 600;
+        margin-left: auto; letter-spacing: 0.02em;
       }
-      .chip-badge.zero {
-        background: var(--border);
-        color: var(--dim);
-      }
-      .chip-badge.hidden {
-        display: none;
-      }
-
+      .chip-badge.zero { background: var(--border); color: var(--dim); }
+      .chip-badge.hidden { display: none; }
       .table-wrap {
-        border-radius: 8px;
-        overflow-x: auto;
-        border: 1px solid var(--border);
-        background: var(--surface);
+        border-radius: 8px; overflow-x: auto;
+        border: 1px solid var(--border); background: var(--surface);
       }
-      table {
-        width: 100%;
-        border-collapse: collapse;
-        font-size: 12px;
-      }
-      th,
-      td {
-        padding: 9px 10px;
-        text-align: right;
-        border-bottom: 1px solid var(--border);
-        white-space: nowrap;
+      table { width: 100%; border-collapse: collapse; font-size: 12px; }
+      th, td {
+        padding: 9px 10px; text-align: right;
+        border-bottom: 1px solid var(--border); white-space: nowrap;
       }
       th {
-        background: var(--surface2);
-        cursor: pointer;
-        user-select: none;
-        font-size: 11px;
-        font-weight: 600;
-        color: var(--dim);
+        background: var(--surface2); cursor: pointer; user-select: none;
+        font-size: 11px; font-weight: 600; color: var(--dim);
         letter-spacing: 0.03em;
       }
-      th:hover {
-        background: #222830;
-        color: #e6edf3;
-      }
-      th:first-child,
-      td:first-child {
-        text-align: left;
-      }
-      tr:last-child td {
-        border-bottom: none;
-      }
-      tr.data-row:hover {
-        background: #1a2028;
-        cursor: pointer;
-      }
-      .sym-cell {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-      }
+      th:hover { background: #222830; color: #e6edf3; }
+      th:first-child, td:first-child { text-align: left; }
+      tr:last-child td { border-bottom: none; }
+      tr.data-row:hover { background: #1a2028; cursor: pointer; }
+      .sym-cell { display: flex; align-items: center; gap: 6px; }
       .sym-link {
-        color: #539bf5;
-        font-weight: 600;
-        font-size: 13px;
-        cursor: pointer;
-        text-decoration: none;
-        display: inline-flex;
-        align-items: center;
-        gap: 3px;
+        color: #539bf5; font-weight: 600; font-size: 13px; cursor: pointer;
+        text-decoration: none; display: inline-flex; align-items: center; gap: 3px;
       }
-      .sym-link:hover {
-        text-decoration: underline;
-        color: #79b8ff;
-      }
+      .sym-link:hover { text-decoration: underline; color: #79b8ff; }
       .sym-link svg {
-        width: 11px;
-        height: 11px;
-        stroke: currentColor;
-        fill: none;
-        stroke-width: 2;
-        stroke-linecap: round;
-        stroke-linejoin: round;
-        opacity: 0.6;
+        width: 11px; height: 11px; stroke: currentColor; fill: none;
+        stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; opacity: 0.6;
       }
       .star-btn {
-        background: none;
-        border: none;
-        cursor: pointer;
-        padding: 2px;
-        line-height: 1;
-        color: var(--dim);
-        font-size: 14px;
-        transition: transform 0.15s;
+        background: none; border: none; cursor: pointer; padding: 2px;
+        line-height: 1; color: var(--dim); font-size: 14px; transition: transform 0.15s;
       }
-      .star-btn:hover {
-        transform: scale(1.25);
-      }
-      .star-btn.on {
-        color: #e3b341;
-      }
-      .pos {
-        color: #26a641;
-        font-weight: 600;
-      }
-      .neg {
-        color: #da3633;
-        font-weight: 600;
-      }
-      .zero {
-        color: var(--dim);
-      }
-      .loading-row td {
-        text-align: center;
-        padding: 50px;
-        color: var(--dim);
-      }
-      .empty-state {
-        text-align: center;
-        padding: 48px 20px;
-        color: var(--dim);
-        font-size: 13px;
-      }
-      .empty-state strong {
-        color: #539bf5;
-      }
-
-      .expand-row td {
-        padding: 0;
-      }
+      .star-btn:hover { transform: scale(1.25); }
+      .star-btn.on { color: #e3b341; }
+      .pos { color: #26a641; font-weight: 600; }
+      .neg { color: #da3633; font-weight: 600; }
+      .zero { color: var(--dim); }
+      .loading-row td { text-align: center; padding: 50px; color: var(--dim); }
+      .empty-state { text-align: center; padding: 48px 20px; color: var(--dim); font-size: 13px; }
+      .empty-state strong { color: #539bf5; }
+      .expand-row td { padding: 0; }
       .expand-inner {
-        padding: 14px 18px;
-        background: #0b0e11;
+        padding: 14px 18px; background: #0b0e11;
         border-top: 1px solid var(--border);
       }
-      .expand-inner h4 {
-        font-size: 12px;
-        font-weight: 600;
-        margin-bottom: 10px;
-        color: #e6edf3;
-      }
-      .pos-grid {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 8px;
-        margin-bottom: 10px;
-      }
+      .expand-inner h4 { font-size: 12px; font-weight: 600; margin-bottom: 10px; color: #e6edf3; }
+      .pos-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
       .pos-field label {
-        font-size: 10px;
-        color: var(--dim);
-        display: block;
-        margin-bottom: 3px;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
+        font-size: 10px; color: var(--dim); display: block;
+        margin-bottom: 3px; text-transform: uppercase; letter-spacing: 0.05em;
       }
-      .pos-field input,
-      .pos-field select {
-        width: 100%;
-        padding: 6px 8px;
-        border-radius: 4px;
-        border: 1px solid var(--border);
-        background: var(--surface);
-        color: #e6edf3;
-        font-size: 12px;
-        font-family: inherit;
+      .pos-field input, .pos-field select {
+        width: 100%; padding: 6px 8px; border-radius: 4px;
+        border: 1px solid var(--border); background: var(--surface);
+        color: #e6edf3; font-size: 12px; font-family: inherit;
       }
-      .pos-field input:focus,
-      .pos-field select:focus {
-        outline: none;
-        border-color: var(--accent);
+      .pos-field input:focus, .pos-field select:focus {
+        outline: none; border-color: var(--accent);
       }
-      .pos-actions {
-        display: flex;
-        gap: 6px;
-        flex-wrap: wrap;
-        align-items: center;
-      }
-      .pos-msg {
-        font-size: 12px;
-        margin: 8px 0;
-      }
-
+      .pos-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+      .pos-msg { font-size: 12px; margin: 8px 0; }
       .overlay {
-        display: none;
-        position: fixed;
-        inset: 0;
-        background: rgba(0, 0, 0, 0.65);
-        z-index: 200;
-        align-items: flex-start;
-        justify-content: flex-end;
-        padding: 52px 12px 12px;
+        display: none; position: fixed; inset: 0;
+        background: rgba(0, 0, 0, 0.65); z-index: 200;
+        align-items: flex-start; justify-content: flex-end; padding: 52px 12px 12px;
       }
-      .overlay.open {
-        display: flex;
-      }
+      .overlay.open { display: flex; }
       .panel {
-        background: var(--surface);
-        border: 1px solid var(--border);
-        border-radius: 10px;
-        padding: 16px;
-        width: 400px;
-        max-height: calc(100vh - 80px);
-        overflow-y: auto;
+        background: var(--surface); border: 1px solid var(--border);
+        border-radius: 10px; padding: 16px; width: 400px;
+        max-height: calc(100vh - 80px); overflow-y: auto;
         animation: slideIn 0.15s ease;
       }
       @keyframes slideIn {
-        from {
-          opacity: 0;
-          transform: translateY(-6px);
-        }
-        to {
-          opacity: 1;
-          transform: translateY(0);
-        }
+        from { opacity: 0; transform: translateY(-6px); }
+        to { opacity: 1; transform: translateY(0); }
       }
-      .panel h3 {
-        font-size: 14px;
-        font-weight: 600;
-        margin-bottom: 12px;
-        color: #e6edf3;
-      }
+      .panel h3 { font-size: 14px; font-weight: 600; margin-bottom: 12px; color: #e6edf3; }
       .panel label {
-        font-size: 11px;
-        color: var(--dim);
-        display: block;
-        margin-bottom: 3px;
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
+        font-size: 11px; color: var(--dim); display: block;
+        margin-bottom: 3px; text-transform: uppercase; letter-spacing: 0.04em;
       }
-      .panel input[type="text"],
-      .panel input[type="number"],
-      .panel select,
-      .panel textarea {
-        width: 100%;
-        padding: 7px 9px;
-        border-radius: 5px;
-        border: 1px solid var(--border);
-        background: #0b0e11;
-        color: #e6edf3;
-        font-size: 12px;
-        margin-bottom: 8px;
-        font-family: inherit;
+      .panel input[type="text"], .panel input[type="number"],
+      .panel select, .panel textarea {
+        width: 100%; padding: 7px 9px; border-radius: 5px;
+        border: 1px solid var(--border); background: #0b0e11;
+        color: #e6edf3; font-size: 12px; margin-bottom: 8px; font-family: inherit;
       }
-      .panel input:focus,
-      .panel select:focus,
-      .panel textarea:focus {
-        outline: none;
-        border-color: var(--accent);
+      .panel input:focus, .panel select:focus, .panel textarea:focus {
+        outline: none; border-color: var(--accent);
       }
-      .panel textarea {
-        resize: vertical;
-        font-family: "SF Mono", "Consolas", monospace;
-      }
-      .panel-footer {
-        display: flex;
-        gap: 6px;
-        margin-top: 12px;
-      }
-      .panel-footer .btn {
-        flex: 1;
-        justify-content: center;
-      }
-      .sep {
-        height: 1px;
-        background: var(--border);
-        margin: 12px 0;
-      }
+      .panel textarea { resize: vertical; font-family: "SF Mono", "Consolas", monospace; }
+      .panel-footer { display: flex; gap: 6px; margin-top: 12px; }
+      .panel-footer .btn { flex: 1; justify-content: center; }
+      .sep { height: 1px; background: var(--border); margin: 12px 0; }
       .panel-section {
-        font-size: 10px;
-        font-weight: 600;
-        text-transform: uppercase;
-        letter-spacing: 0.07em;
-        color: var(--dim);
-        margin-bottom: 6px;
+        font-size: 10px; font-weight: 600; text-transform: uppercase;
+        letter-spacing: 0.07em; color: var(--dim); margin-bottom: 6px;
       }
       .coin-item {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        padding: 5px 0;
-        border-bottom: 1px solid var(--border);
-        font-size: 12px;
+        display: flex; align-items: center; gap: 6px; padding: 5px 0;
+        border-bottom: 1px solid var(--border); font-size: 12px;
       }
-      .coin-item:last-child {
-        border-bottom: none;
-      }
-      .coin-item span {
-        flex: 1;
-      }
-      .coin-list {
-        max-height: 240px;
-        overflow-y: auto;
-        margin: 8px 0;
-      }
+      .coin-item:last-child { border-bottom: none; }
+      .coin-item span { flex: 1; }
+      .coin-list { max-height: 240px; overflow-y: auto; margin: 8px 0; }
       .col-toggle {
-        display: flex;
-        align-items: center;
-        gap: 7px;
-        padding: 4px 0;
-        font-size: 12px;
-        cursor: pointer;
+        display: flex; align-items: center; gap: 7px; padding: 4px 0;
+        font-size: 12px; cursor: pointer;
       }
-      .col-toggle input {
-        accent-color: var(--accent);
-      }
+      .col-toggle input { accent-color: var(--accent); }
       .alert-item {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        padding: 6px 0;
-        border-bottom: 1px solid var(--border);
-        font-size: 12px;
+        display: flex; align-items: center; gap: 6px; padding: 6px 0;
+        border-bottom: 1px solid var(--border); font-size: 12px;
       }
-      .alert-item:last-child {
-        border-bottom: none;
-      }
-      .alert-item span {
-        flex: 1;
-        color: var(--dim);
-      }
+      .alert-item:last-child { border-bottom: none; }
+      .alert-item span { flex: 1; color: var(--dim); }
       .alert-badge {
-        font-size: 9px;
-        padding: 2px 5px;
-        border-radius: 3px;
-        font-weight: 600;
-        text-transform: uppercase;
+        font-size: 9px; padding: 2px 5px; border-radius: 3px;
+        font-weight: 600; text-transform: uppercase;
       }
-      .badge-up {
-        background: rgba(38, 166, 65, 0.15);
-        color: #26a641;
-      }
-      .badge-down {
-        background: rgba(218, 54, 51, 0.15);
-        color: #da3633;
-      }
+      .badge-up { background: rgba(38, 166, 65, 0.15); color: #26a641; }
+      .badge-down { background: rgba(218, 54, 51, 0.15); color: #da3633; }
       .notif-dot {
-        width: 6px;
-        height: 6px;
-        background: #da3633;
-        border-radius: 50%;
-        position: absolute;
-        top: 4px;
-        right: 4px;
-        display: none;
+        width: 6px; height: 6px; background: #da3633; border-radius: 50%;
+        position: absolute; top: 4px; right: 4px; display: none;
       }
       .toggle-row {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding: 6px 0;
-        font-size: 12px;
+        display: flex; align-items: center; justify-content: space-between;
+        padding: 6px 0; font-size: 12px;
       }
-      .toggle-row span {
-        color: #e6edf3;
-      }
+      .toggle-row span { color: #e6edf3; }
       .toggle-switch {
-        position: relative;
-        width: 38px;
-        height: 20px;
-        background: var(--border);
-        border-radius: 10px;
-        cursor: pointer;
+        position: relative; width: 38px; height: 20px;
+        background: var(--border); border-radius: 10px; cursor: pointer;
         transition: background 0.2s;
       }
-      .toggle-switch.active {
-        background: #1f6feb;
-      }
+      .toggle-switch.active { background: #1f6feb; }
       .toggle-switch::after {
-        content: "";
-        position: absolute;
-        top: 2px;
-        left: 2px;
-        width: 16px;
-        height: 16px;
-        background: #fff;
-        border-radius: 50%;
+        content: ""; position: absolute; top: 2px; left: 2px;
+        width: 16px; height: 16px; background: #fff; border-radius: 50%;
         transition: transform 0.2s;
       }
-      .toggle-switch.active::after {
-        transform: translateX(18px);
-      }
+      .toggle-switch.active::after { transform: translateX(18px); }
       .scan-card {
-        background: #0b0e11;
-        border: 1px solid var(--border);
-        border-radius: 7px;
-        padding: 10px;
-        margin-bottom: 7px;
+        background: #0b0e11; border: 1px solid var(--border);
+        border-radius: 7px; padding: 10px; margin-bottom: 7px;
       }
       .scan-card .sc-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
+        display: flex; align-items: center; justify-content: space-between;
         margin-bottom: 6px;
       }
       .scan-card .sc-sym {
-        font-weight: 700;
-        color: #539bf5;
-        font-size: 13px;
-        text-decoration: none;
+        font-weight: 700; color: #539bf5; font-size: 13px; text-decoration: none;
       }
-      .scan-card .sc-sym:hover {
-        text-decoration: underline;
-        color: #79b8ff;
-      }
+      .scan-card .sc-sym:hover { text-decoration: underline; color: #79b8ff; }
       .scan-card .sc-score {
-        font-size: 10px;
-        font-weight: 700;
-        padding: 2px 7px;
-        border-radius: 3px;
-        background: rgba(218, 54, 51, 0.12);
-        color: #da3633;
+        font-size: 10px; font-weight: 700; padding: 2px 7px;
+        border-radius: 3px; background: rgba(218, 54, 51, 0.12); color: #da3633;
       }
       .scan-card .sc-grid {
-        display: grid;
-        grid-template-columns: 1fr 1fr 1fr;
-        gap: 4px;
-        font-size: 11px;
-        text-align: center;
+        display: grid; grid-template-columns: 1fr 1fr 1fr;
+        gap: 4px; font-size: 11px; text-align: center;
       }
-      .scan-card .sc-grid .sc-val {
-        font-weight: 700;
-      }
+      .scan-card .sc-grid .sc-val { font-weight: 700; }
       .suggestion-tag {
-        display: inline-block;
-        font-size: 9px;
-        font-weight: 700;
-        padding: 2px 6px;
-        border-radius: 3px;
-        text-transform: uppercase;
+        display: inline-block; font-size: 9px; font-weight: 700;
+        padding: 2px 6px; border-radius: 3px; text-transform: uppercase;
         margin-left: 4px;
       }
-      .tag-long {
-        background: rgba(38, 166, 65, 0.15);
-        color: #26a641;
-      }
-      .tag-short {
-        background: rgba(218, 54, 51, 0.15);
-        color: #da3633;
-      }
+      .tag-long { background: rgba(38, 166, 65, 0.15); color: #26a641; }
+      .tag-short { background: rgba(218, 54, 51, 0.15); color: #da3633; }
       .mover-row {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        padding: 6px 0;
-        border-bottom: 1px solid var(--border);
-        font-size: 12px;
+        display: flex; align-items: center; gap: 6px; padding: 6px 0;
+        border-bottom: 1px solid var(--border); font-size: 12px;
       }
-      .mover-row:last-child {
-        border-bottom: none;
-      }
-      .mover-row .m-sym {
-        flex: 1;
-        font-weight: 600;
-        color: #539bf5;
-        font-size: 12px;
-      }
-      .mover-row .m-price {
-        font-size: 11px;
-        color: var(--dim);
-        min-width: 80px;
-        text-align: right;
-      }
-      .mover-row .m-chg {
-        font-size: 12px;
-        font-weight: 600;
-        min-width: 62px;
-        text-align: right;
-      }
+      .mover-row:last-child { border-bottom: none; }
+      .mover-row .m-sym { flex: 1; font-weight: 600; color: #539bf5; font-size: 12px; }
+      .mover-row .m-price { font-size: 11px; color: var(--dim); min-width: 80px; text-align: right; }
+      .mover-row .m-chg { font-size: 12px; font-weight: 600; min-width: 62px; text-align: right; }
     </style>
   </head>
   <body>
     <div class="app">
-      <!-- TOP BAR -->
       <div class="topbar">
         <span class="logo">
           <svg viewBox="0 0 24 24">
@@ -767,76 +312,34 @@
             <circle cx="11" cy="11" r="8" />
             <line x1="21" y1="21" x2="16.65" y2="16.65" />
           </svg>
-          <input
-            type="text"
-            id="search"
-            placeholder="Filter coins…"
-            oninput="render()"
-          />
+          <input type="text" id="search" placeholder="Filter coins…" oninput="render()" />
         </div>
-        <button class="btn" id="btnFav" onclick="toggleFavFilter()">
-          ⭐ Watchlist
-        </button>
-        <button class="btn btn-green" onclick="manualRefresh()">
-          ↻ Refresh
-        </button>
-        <button class="btn btn-accent" onclick="openPanel('managePanel')">
-          Manage
-        </button>
-        <button class="btn" onclick="openPanel('moversPanel')" style="position: relative">
-          📈 Movers
-        </button>
-        <button
-          class="btn"
-          onclick="openPanel('alertPanel')"
-          style="position: relative"
-        >
-          🔔 Alerts<span class="notif-dot" id="alertDot"></span>
-        </button>
-        <button
-          class="btn btn-gold"
-          onclick="openPanel('scannerPanel')"
-          style="position: relative"
-        >
-          🔍 Scan<span
-            class="notif-dot"
-            id="scanDot"
-            style="background: #26a641"
-          ></span>
-        </button>
-        <button
-          class="btn-icon"
-          onclick="openPanel('colPanel')"
-          title="Columns"
-        >
+        <button class="btn" id="btnFav" onclick="toggleFavFilter()">⭐ Watchlist</button>
+        <button class="btn btn-green" onclick="manualRefresh()">↻ Refresh</button>
+        <button class="btn btn-accent" onclick="openPanel('managePanel')">Manage</button>
+        <button class="btn" onclick="openPanel('moversPanel')" style="position: relative">📈 Movers</button>
+        <button class="btn" onclick="openPanel('alertPanel')" style="position: relative">🔔 Alerts<span class="notif-dot" id="alertDot"></span></button>
+        <button class="btn btn-gold" onclick="openPanel('scannerPanel')" style="position: relative">🔍 Scan<span class="notif-dot" id="scanDot" style="background: #26a641"></span></button>
+        <button class="btn-icon" onclick="openPanel('colPanel')" title="Columns">
           <svg viewBox="0 0 24 24">
             <line x1="3" y1="12" x2="21" y2="12" />
             <line x1="3" y1="6" x2="21" y2="6" />
             <line x1="3" y1="18" x2="21" y2="18" />
           </svg>
         </button>
-        <button
-          class="btn-icon"
-          onclick="openPanel('settingsPanel')"
-          title="Settings"
-        >
+        <button class="btn-icon" onclick="openPanel('settingsPanel')" title="Settings">
           <svg viewBox="0 0 24 24">
             <circle cx="12" cy="12" r="3" />
-            <path
-              d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
-            />
-          </svg>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></svg>
         </button>
         <div class="spacer"></div>
         <span class="status-dot" id="statusDot"></span>
         <span class="status-text" id="statusText">Ready</span>
       </div>
 
-      <!-- CONTENT -->
       <div class="content">
         <div class="progress-bar" id="progressBar"></div>
 
-        <!-- STRATEGY CHIPS -->
         <div class="chip-bar" id="chipBar">
           <button class="chip" id="chip-volsurge" onclick="toggleChip('volsurge')" title="Vol Δ ≥150% • 24h ≥+5% • Vol ≥$5M">Vol Surge ↑</button>
           <button class="chip" id="chip-dipvol" onclick="toggleChip('dipvol')" title="Vol Δ ≥200% • 24h ≤−5% • Vol ≥$5M">Dip + Vol Spike</button>
@@ -871,21 +374,15 @@
               </tr>
             </thead>
             <tbody id="tbody">
-              <tr class="loading-row">
-                <td colspan="15">Loading…</td>
-              </tr>
+              <tr class="loading-row"><td colspan="15">Loading…</td></tr>
             </tbody>
           </table>
         </div>
       </div>
     </div>
 
-    <!-- TOP MOVERS PANEL -->
-    <div
-      class="overlay"
-      id="ov-moversPanel"
-      onclick="if (event.target === this) closeAll();"
-    >
+    <!-- TOP MOVERS -->
+    <div class="overlay" id="ov-moversPanel" onclick="if (event.target === this) closeAll();">
       <div class="panel" id="moversPanel" style="width: 460px">
         <h3>📈 Top Movers (24h)</h3>
         <p style="font-size: 11px; color: var(--dim); margin-bottom: 12px">
@@ -898,13 +395,11 @@
         <div id="moversResults">
           <div style="font-size: 12px; color: var(--dim); text-align: center; padding: 16px 0">Loading market data…</div>
         </div>
-        <div class="panel-footer">
-          <button class="btn btn-red" onclick="closeAll()">Close</button>
-        </div>
+        <div class="panel-footer"><button class="btn btn-red" onclick="closeAll()">Close</button></div>
       </div>
     </div>
 
-    <!-- MANAGE PANEL -->
+    <!-- MANAGE -->
     <div class="overlay" id="ov-managePanel" onclick="if (event.target === this) closeAll();">
       <div class="panel" id="managePanel">
         <h3>Manage Coins</h3>
@@ -936,13 +431,11 @@
         <div class="sep"></div>
         <div class="panel-section">Your coins (<span id="coinCount">0</span>)</div>
         <div class="coin-list" id="coinList"></div>
-        <div class="panel-footer">
-          <button class="btn btn-red" onclick="closeAll()">Close</button>
-        </div>
+        <div class="panel-footer"><button class="btn btn-red" onclick="closeAll()">Close</button></div>
       </div>
     </div>
 
-    <!-- ALERT PANEL -->
+    <!-- ALERTS -->
     <div class="overlay" id="ov-alertPanel" onclick="if (event.target === this) closeAll();">
       <div class="panel" id="alertPanel">
         <h3>Price Alerts</h3>
@@ -961,13 +454,11 @@
         <div id="alertList">
           <div style="font-size: 12px; color: var(--dim); padding: 8px 0">No alerts set.</div>
         </div>
-        <div class="panel-footer">
-          <button class="btn btn-red" onclick="closeAll()">Close</button>
-        </div>
+        <div class="panel-footer"><button class="btn btn-red" onclick="closeAll()">Close</button></div>
       </div>
     </div>
 
-    <!-- SCANNER PANEL -->
+    <!-- SCANNER -->
     <div class="overlay" id="ov-scannerPanel" onclick="if (event.target === this) closeAll();">
       <div class="panel" id="scannerPanel" style="width: 420px">
         <h3>🔍 Opportunity Scan</h3>
@@ -978,24 +469,20 @@
         <div id="scanResults">
           <div style="font-size: 12px; color: var(--dim); text-align: center; padding: 16px 0">Hit Run Scan to find opportunities.</div>
         </div>
-        <div class="panel-footer">
-          <button class="btn btn-red" onclick="closeAll()">Close</button>
-        </div>
+        <div class="panel-footer"><button class="btn btn-red" onclick="closeAll()">Close</button></div>
       </div>
     </div>
 
-    <!-- COLUMNS PANEL -->
+    <!-- COLUMNS -->
     <div class="overlay" id="ov-colPanel" onclick="if (event.target === this) closeAll();">
       <div class="panel" id="colPanel">
         <h3>Toggle Columns</h3>
         <div id="colToggles"></div>
-        <div class="panel-footer">
-          <button class="btn btn-red" onclick="closeAll()">Done</button>
-        </div>
+        <div class="panel-footer"><button class="btn btn-red" onclick="closeAll()">Done</button></div>
       </div>
     </div>
 
-    <!-- SETTINGS PANEL -->
+    <!-- SETTINGS -->
     <div class="overlay" id="ov-settingsPanel" onclick="if (event.target === this) closeAll();">
       <div class="panel" id="settingsPanel">
         <h3>Settings</h3>
@@ -1039,58 +526,44 @@
       const FAPI_TICKER = FAPI + "/fapi/v1/ticker/24hr";
       const FAPI_KLINES = FAPI + "/fapi/v1/klines";
       const FAPI_PREMIUM_INDEX = FAPI + "/fapi/v1/premiumIndex";
-      const FAPI_OI_HIST = FAPI + "/fapi/v1/openInterestHist";
+      const FAPI_OI_HIST = FAPI + "/futures/data/openInterestHist"; // correct path
+      const FAPI_OI_CUR = FAPI + "/fapi/v1/openInterest";
       const FUTURES_TRADE_URL = (sym) => `https://www.binance.com/en/futures/${sym}`;
 
+      // CORS proxy used only when direct requests fail
+      const VIA_PROXY = (url) =>
+        `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`;
+
       const CACHE_KEY = "tracker_futures_v2";
-      let coinData = {},
-        positions = {},
-        myCoins = [],
-        favorites = [];
+      let coinData = {}, positions = {}, myCoins = [], favorites = [];
       let priceAlerts = [];
       let notifEnabled = false;
       let autoRefreshEnabled = true;
-      let sortCol = 3,
-        sortAsc = false,
-        showFavOnly = false;
+      let sortCol = 3, sortAsc = false, showFavOnly = false;
       let visibleCols = {
-        changes: true,
-        volchange: true,
-        "24h": true,
-        "7d": true,
-        "30d": true,
-        price: true,
-        avg: true,
-        high: true,
-        low: true,
-        volume: true,
-        oi: true,
-        oidelta: true,
-        funding: true,
-        profit: true,
+        changes: true, volchange: true, "24h": true, "7d": true, "30d": true,
+        price: true, avg: true, high: true, low: true, volume: true,
+        oi: true, oidelta: true, funding: true, profit: true,
       };
       let settings = { avgDays: 35, refreshMin: 60, watchRefreshMin: 15 };
-      let mainTimer = null,
-        watchTimer = null;
+      let mainTimer = null, watchTimer = null;
       let openSym = null;
       let lastScanHits = [];
       let activeChips = new Set();
 
-      // Full market tickers map (in-memory only — huge, not persisted)
       let allTickers = {};
       let allTickersTime = 0;
 
-      // === Filter stablecoins / fiat / quarterlies ===
       const STABLE_BASES = new Set([
-        "USDC", "BUSD", "TUSD", "USDP", "DAI", "FDUSD", "USDD", "PYUSD",
-        "EUR", "GBP", "TRY", "BRL", "AUD", "BIDR", "IDRT", "RUB", "UAH",
-        "NGN", "ZAR", "PLN", "RON", "ARS", "JPY", "AEUR",
+        "USDC","BUSD","TUSD","USDP","DAI","FDUSD","USDD","PYUSD",
+        "EUR","GBP","TRY","BRL","AUD","BIDR","IDRT","RUB","UAH",
+        "NGN","ZAR","PLN","RON","ARS","JPY","AEUR",
       ]);
       const LEVERAGED_RE = /(UP|DOWN|BULL|BEAR)$/;
 
       function isCryptoSymbol(sym) {
         if (!sym || !sym.endsWith("USDT")) return false;
-        if (sym.includes("_")) return false; // quarterlies
+        if (sym.includes("_")) return false;
         const base = sym.slice(0, -4);
         if (!base) return false;
         if (STABLE_BASES.has(base)) return false;
@@ -1098,74 +571,47 @@
         return true;
       }
 
-      // === Numeric safety helpers ===
-      function num(v) {
-        return typeof v === "number" && isFinite(v) ? v : null;
-      }
-      function allNum(...vals) {
-        return vals.every((v) => typeof v === "number" && isFinite(v));
-      }
+      function num(v) { return typeof v === "number" && isFinite(v) ? v : null; }
+      function allNum(...vals) { return vals.every((v) => typeof v === "number" && isFinite(v)); }
 
-      // === Clickable strategy filters ===
       const STRATEGY_FILTERS = {
         volsurge: {
           label: "Vol Surge ↑",
-          test: (c) =>
-            allNum(c.volChange, c.change24h, c.volume24h) &&
-            c.volChange >= 150 &&
-            c.change24h >= 5 &&
-            c.volume24h >= 5e6,
+          test: (c) => allNum(c.volChange, c.change24h, c.volume24h) &&
+            c.volChange >= 150 && c.change24h >= 5 && c.volume24h >= 5e6,
         },
         dipvol: {
           label: "Dip + Vol Spike",
-          test: (c) =>
-            allNum(c.volChange, c.change24h, c.volume24h) &&
-            c.volChange >= 200 &&
-            c.change24h <= -5 &&
-            c.volume24h >= 5e6,
+          test: (c) => allNum(c.volChange, c.change24h, c.volume24h) &&
+            c.volChange >= 200 && c.change24h <= -5 && c.volume24h >= 5e6,
         },
         abovehigh: {
           label: "Above Avg High",
-          test: (c) =>
-            allNum(c.price, c.avgHigh, c.volChange) &&
-            c.price > c.avgHigh &&
-            c.volChange >= 50,
+          test: (c) => allNum(c.price, c.avgHigh, c.volChange) &&
+            c.price > c.avgHigh && c.volChange >= 50,
         },
         belowlow: {
           label: "Below Avg Low",
-          test: (c) =>
-            allNum(c.price, c.avgLow, c.change7d, c.volume24h) &&
-            c.price < c.avgLow &&
-            c.change7d < 0 &&
-            c.volume24h >= 2e6,
+          test: (c) => allNum(c.price, c.avgLow, c.change7d, c.volume24h) &&
+            c.price < c.avgLow && c.change7d < 0 && c.volume24h >= 2e6,
         },
         trend: {
           label: "Trend + Liquidity",
-          test: (c) =>
-            allNum(c.change24h, c.change7d, c.vsAvg, c.volume24h) &&
-            c.change24h > 0 &&
-            c.change7d >= 15 &&
-            c.vsAvg > 0 &&
-            c.volume24h >= 1e7,
+          test: (c) => allNum(c.change24h, c.change7d, c.vsAvg, c.volume24h) &&
+            c.change24h > 0 && c.change7d >= 15 && c.vsAvg > 0 && c.volume24h >= 1e7,
         },
         freshlong: {
           label: "Vol ↑ + OI ↑",
-          test: (c) =>
-            allNum(c.volChange, c.oiDelta, c.change24h) &&
-            c.volChange >= 100 &&
-            c.oiDelta >= 5 &&
-            c.change24h >= 3,
+          test: (c) => allNum(c.volChange, c.oiDelta, c.change24h) &&
+            c.volChange >= 100 && c.oiDelta >= 5 && c.change24h >= 3,
         },
         squeeze: {
           label: "Extreme Funding",
-          test: (c) =>
-            allNum(c.volChange, c.fundingRate) &&
-            c.volChange >= 150 &&
-            Math.abs(c.fundingRate) >= 0.0003,
+          test: (c) => allNum(c.volChange, c.fundingRate) &&
+            c.volChange >= 150 && Math.abs(c.fundingRate) >= 0.0003,
         },
       };
 
-      // === Scanner presets (existing modal) ===
       const SCAN_STRATEGIES = [
         { name: "SAFE LONG", tag: "LONG", drop: -5, vol: 50, vsAvg: -10, color: "#26a641" },
         { name: "GOOD LONG", tag: "LONG", drop: -3, vol: 80, vsAvg: -5, color: "#26a641" },
@@ -1191,13 +637,10 @@
       const TOTAL_COLS = 15;
 
       function save() {
-        localStorage.setItem(
-          CACHE_KEY,
-          JSON.stringify({
-            coinData, positions, myCoins, favorites, visibleCols, settings,
-            priceAlerts, notifEnabled, autoRefreshEnabled, lastScanHits,
-          }),
-        );
+        localStorage.setItem(CACHE_KEY, JSON.stringify({
+          coinData, positions, myCoins, favorites, visibleCols, settings,
+          priceAlerts, notifEnabled, autoRefreshEnabled, lastScanHits,
+        }));
       }
 
       function load() {
@@ -1212,8 +655,7 @@
           settings = { ...settings, ...(t.settings || {}) };
           priceAlerts = t.priceAlerts || [];
           notifEnabled = t.notifEnabled || false;
-          autoRefreshEnabled =
-            t.autoRefreshEnabled !== undefined ? t.autoRefreshEnabled : true;
+          autoRefreshEnabled = t.autoRefreshEnabled !== undefined ? t.autoRefreshEnabled : true;
           lastScanHits = t.lastScanHits || [];
         }
         applySettingsUI();
@@ -1261,12 +703,11 @@
           return;
         }
         const perm = Notification.permission;
-        el.textContent =
-          perm === "granted"
-            ? "✓ Notifications allowed"
-            : perm === "denied"
-              ? "✗ Blocked — check browser settings"
-              : "Click toggle to request permission";
+        el.textContent = perm === "granted"
+          ? "✓ Notifications allowed"
+          : perm === "denied"
+            ? "✗ Blocked — check browser settings"
+            : "Click toggle to request permission";
       }
 
       function fmtPrice(p) {
@@ -1288,9 +729,7 @@
         return "$" + v.toFixed(0);
       }
 
-      function pctClass(n) {
-        return n > 0 ? "pos" : n < 0 ? "neg" : "zero";
-      }
+      function pctClass(n) { return n > 0 ? "pos" : n < 0 ? "neg" : "zero"; }
       function pctStr(n, d = 2) {
         if (n === undefined || n === null || isNaN(n)) return "—";
         return (n >= 0 ? "+" : "") + n.toFixed(d) + "%";
@@ -1312,9 +751,7 @@
 
       async function getKlines(sym) {
         const days = settings.avgDays || 35;
-        const r = await fetch(
-          `${FAPI_KLINES}?symbol=${sym}&interval=1d&limit=${days + 1}`,
-        );
+        const r = await fetch(`${FAPI_KLINES}?symbol=${sym}&interval=1d&limit=${days + 1}`);
         const k = await r.json();
         if (!Array.isArray(k) || k.length < 2) throw new Error("bad klines");
         const closes = k.map((x) => +x[4]),
@@ -1330,10 +767,7 @@
           p30 = closes[0] || cur;
         const avgP = avg(closes);
         return {
-          price: cur,
-          avgPrice: avgP,
-          avgHigh: avg(highs),
-          avgLow: avg(lows),
+          price: cur, avgPrice: avgP, avgHigh: avg(highs), avgLow: avg(lows),
           avgVolume: avgVol,
           change24h: ((cur - p24) / p24) * 100,
           change7d: ((cur - p7) / p7) * 100,
@@ -1342,26 +776,68 @@
         };
       }
 
-      // Open Interest (USDT) + 24h Δ using daily snapshots
-      async function getOI(sym) {
-        try {
-          const r = await fetch(`${FAPI_OI_HIST}?symbol=${sym}&period=1d&limit=2`);
-          const arr = await r.json();
-          if (!Array.isArray(arr) || arr.length === 0) return { value: null, delta: null };
-          const last = arr[arr.length - 1];
-          const value = parseFloat(last.sumOpenInterestValue) || null;
-          let delta = null;
-          if (arr.length >= 2) {
-            const first = parseFloat(arr[0].sumOpenInterestValue) || 0;
-            if (first > 0 && value != null) delta = ((value - first) / first) * 100;
+      // Parse an openInterestHist response
+      function parseOIHistory(arr) {
+        if (!Array.isArray(arr) || arr.length === 0) return null;
+        const last = arr[arr.length - 1];
+        const value = parseFloat(last.sumOpenInterestValue);
+        let delta = null;
+        if (arr.length >= 2) {
+          const first = parseFloat(arr[0].sumOpenInterestValue);
+          if (first > 0 && isFinite(value)) {
+            delta = ((value - first) / first) * 100;
           }
-          return { value, delta };
-        } catch {
-          return { value: null, delta: null };
         }
+        return {
+          value: isFinite(value) ? value : null,
+          delta: isFinite(delta) ? delta : null,
+        };
       }
 
-      // Funding rates for all symbols (1 call)
+      // Get OI + 24h Δ — direct, then proxy, then fallback to current OI × price
+      async function getOI(sym, currentPrice) {
+        // 1) Direct historical (some networks allow it)
+        try {
+          const r = await fetch(`${FAPI_OI_HIST}?symbol=${sym}&period=1d&limit=2`);
+          if (r.ok) {
+            const arr = await r.json();
+            const parsed = parseOIHistory(arr);
+            if (parsed) return parsed;
+          }
+        } catch (e) {
+          // likely CORS — will try proxy
+        }
+
+        // 2) Historical via CORS proxy
+        try {
+          const url = `${FAPI_OI_HIST}?symbol=${sym}&period=1d&limit=2`;
+          const r = await fetch(VIA_PROXY(url));
+          if (r.ok) {
+            const arr = await r.json();
+            const parsed = parseOIHistory(arr);
+            if (parsed) return parsed;
+          }
+        } catch (e) {
+          console.warn(`OI proxy failed for ${sym}`, e);
+        }
+
+        // 3) Fallback: current OI × price (no delta)
+        try {
+          const r = await fetch(`${FAPI_OI_CUR}?symbol=${sym}`);
+          if (r.ok) {
+            const data = await r.json();
+            const contracts = parseFloat(data.openInterest);
+            if (isFinite(contracts) && isFinite(currentPrice)) {
+              return { value: contracts * currentPrice, delta: null };
+            }
+          }
+        } catch (e) {
+          console.warn(`OI fallback failed for ${sym}`, e);
+        }
+
+        return { value: null, delta: null };
+      }
+
       async function getFundingRates() {
         try {
           const r = await fetch(FAPI_PREMIUM_INDEX);
@@ -1379,6 +855,7 @@
         }
       }
 
+      // === REFRESH (fixed — properly closed try/catch/finally) ===
       async function refreshData(targetSyms = null) {
         const target = targetSyms || myCoins;
         if (!target.length) return;
@@ -1392,16 +869,13 @@
           allTickers = tickers;
           allTickersTime = Date.now();
 
-          // 2. All funding rates (1 call)
+          // 2. Funding rates (1 call)
           const fundingMap = await getFundingRates();
 
           // 3. Which need fresh klines?
           const toFetch = target.filter(
-            (s) =>
-              !coinData[s] ||
-              !coinData[s].avgPrice ||
-              targetSyms !== null ||
-              favorites.includes(s),
+            (s) => !coinData[s] || !coinData[s].avgPrice ||
+                   targetSyms !== null || favorites.includes(s),
           );
           const fetchedSet = new Set(toFetch);
 
@@ -1412,13 +886,15 @@
             await Promise.all(
               batch.map(async (sym) => {
                 try {
-                  const [k, oi] = await Promise.all([getKlines(sym), getOI(sym)]);
                   const t = tickers[sym] || {};
+                  const [k, oi] = await Promise.all([
+                    getKlines(sym),
+                    getOI(sym, +t.lastPrice || null),
+                  ]);
                   const curVol = +(t.quoteVolume || 0);
-                  const volChange =
-                    k.avgVolume > 0
-                      ? ((curVol - k.avgVolume) / k.avgVolume) * 100
-                      : 0;
+                  const volChange = k.avgVolume > 0
+                    ? ((curVol - k.avgVolume) / k.avgVolume) * 100
+                    : 0;
                   const fr = fundingMap[sym];
                   coinData[sym] = {
                     sym: sym.replace("USDT", ""),
@@ -1462,7 +938,7 @@
             if (fr != null && isFinite(fr)) c.fundingRate = fr;
           });
 
-          // 6. Refresh OI for cached coins (cheap, 1 call each)
+          // 6. Refresh OI for cached coins (batched + polite delay)
           const cachedOI = target.filter((s) => coinData[s] && !fetchedSet.has(s));
           const OI_BATCH = 5;
           for (let i = 0; i < cachedOI.length; i += OI_BATCH) {
@@ -1470,17 +946,19 @@
             await Promise.all(
               batch.map(async (sym) => {
                 try {
-                  const oi = await getOI(sym);
+                  const oi = await getOI(sym, coinData[sym].price);
                   if (oi.value != null) coinData[sym].openInterest = oi.value;
                   if (oi.delta != null) coinData[sym].oiDelta = oi.delta;
                 } catch {}
               }),
             );
+            await sleep(100);
           }
         } catch (e) {
-          console.error(e);
+          console.error("refreshData error", e);
         }
 
+        // Always reset progress bar and status (even on partial failure)
         bar.style.width = "100%";
         setTimeout(() => {
           bar.style.width = "0%";
@@ -1561,16 +1039,14 @@
       /* === TOP MOVERS === */
       async function refreshMovers() {
         const el = document.getElementById("moversResults");
-        el.innerHTML =
-          '<div style="text-align:center;padding:16px;color:var(--dim);font-size:12px">Fetching market data…</div>';
+        el.innerHTML = '<div style="text-align:center;padding:16px;color:var(--dim);font-size:12px">Fetching market data…</div>';
         try {
           const arr = await fetchAllTickers();
           allTickers = Object.fromEntries(arr.map((t) => [t.symbol, t]));
           allTickersTime = Date.now();
           renderMovers();
         } catch (e) {
-          el.innerHTML =
-            '<div style="text-align:center;padding:16px;color:#da3633;font-size:12px">Failed to load. Check your connection.</div>';
+          el.innerHTML = '<div style="text-align:center;padding:16px;color:#da3633;font-size:12px">Failed to load. Check your connection.</div>';
         }
       }
 
@@ -1590,12 +1066,10 @@
       function renderMovers() {
         const el = document.getElementById("moversResults");
         if (!Object.keys(allTickers).length) {
-          el.innerHTML =
-            '<div style="text-align:center;padding:16px;color:var(--dim);font-size:12px">No market data. Tap ↻ Refresh.</div>';
+          el.innerHTML = '<div style="text-align:center;padding:16px;color:var(--dim);font-size:12px">No market data. Tap ↻ Refresh.</div>';
           return;
         }
         const { gainers, losers } = getTopMovers(15, 15);
-
         const rowHTML = (t) => {
           const full = t.symbol;
           const sym = full.replace("USDT", "");
@@ -1607,18 +1081,12 @@
             <span class="m-sym">${sym}</span>
             <span class="m-price">${fmtPrice(+t.lastPrice)}</span>
             <span class="m-chg ${chg >= 0 ? "pos" : "neg"}">${pctStr(chg)}</span>
-            ${
-              inTracker
-                ? '<span style="font-size:10px;color:var(--dim);min-width:54px;text-align:right">✓ Tracked</span>'
-                : `<button class="btn btn-sm" onclick="event.stopPropagation();addSymbol('${full}');renderMovers()" style="min-width:54px;justify-content:center">+ Add</button>`
-            }
+            ${inTracker
+              ? '<span style="font-size:10px;color:var(--dim);min-width:54px;text-align:right">✓ Tracked</span>'
+              : `<button class="btn btn-sm" onclick="event.stopPropagation();addSymbol('${full}');renderMovers()" style="min-width:54px;justify-content:center">+ Add</button>`}
           </div>`;
         };
-
-        const age = allTickersTime
-          ? Math.round((Date.now() - allTickersTime) / 1000) + "s ago"
-          : "";
-
+        const age = allTickersTime ? Math.round((Date.now() - allTickersTime) / 1000) + "s ago" : "";
         el.innerHTML = `
           <div style="font-size:10px;color:var(--dim);margin-bottom:8px">Updated ${age}</div>
           <div class="panel-section" style="color:#26a641">▲ Top Gainers (24h)</div>
@@ -1681,11 +1149,7 @@
           .map((t) => t.symbol);
         const added = all.filter((s) => !myCoins.includes(s));
         if (!added.length) return alert("All USDT-M perps are already loaded.");
-        if (
-          !confirm(
-            `Add ${added.length} USDT-M perpetuals? This fetches klines + OI for all of them — may take 1-2 minutes.`,
-          )
-        )
+        if (!confirm(`Add ${added.length} USDT-M perpetuals? This fetches klines + OI for all of them — may take 1-2 minutes.`))
           return;
         myCoins.push(...added);
         save();
@@ -1728,24 +1192,16 @@
       function renderAlertList() {
         const el = document.getElementById("alertList");
         if (!priceAlerts.length) {
-          el.innerHTML =
-            '<div style="font-size:12px;color:var(--dim);padding:8px 0">No alerts set.</div>';
+          el.innerHTML = '<div style="font-size:12px;color:var(--dim);padding:8px 0">No alerts set.</div>';
           return;
         }
-        el.innerHTML = priceAlerts
-          .map((a) => {
-            const label =
-              a.cond === "above"
-                ? "Price >"
-                : a.cond === "below"
-                  ? "Price <"
-                  : a.cond === "vsavg_above"
-                    ? "% vs Avg >"
-                    : "% vs Avg <";
-            const isUp = a.cond.includes("above");
-            return `<div class="alert-item"><div><div style="font-size:12px;font-weight:600;color:#e6edf3">${a.sym.replace("USDT", "")}</div><div style="font-size:10px;color:var(--dim)">${label} ${a.val}</div></div><span class="alert-badge ${isUp ? "badge-up" : "badge-down"}">${isUp ? "↑" : "↓"}</span>${a.triggered ? '<span style="font-size:9px;color:#e3b341">✓ Hit</span>' : ""}<button class="btn btn-red btn-sm" onclick="removeAlert(${a.id})">✕</button></div>`;
-          })
-          .join("");
+        el.innerHTML = priceAlerts.map((a) => {
+          const label = a.cond === "above" ? "Price >"
+            : a.cond === "below" ? "Price <"
+            : a.cond === "vsavg_above" ? "% vs Avg >" : "% vs Avg <";
+          const isUp = a.cond.includes("above");
+          return `<div class="alert-item"><div><div style="font-size:12px;font-weight:600;color:#e6edf3">${a.sym.replace("USDT", "")}</div><div style="font-size:10px;color:var(--dim)">${label} ${a.val}</div></div><span class="alert-badge ${isUp ? "badge-up" : "badge-down"}">${isUp ? "↑" : "↓"}</span>${a.triggered ? '<span style="font-size:9px;color:#e3b341">✓ Hit</span>' : ""}<button class="btn btn-red btn-sm" onclick="removeAlert(${a.id})">✕</button></div>`;
+        }).join("");
       }
 
       function checkAlerts() {
@@ -1777,11 +1233,7 @@
       }
 
       function updateAlertDot() {
-        document.getElementById("alertDot").style.display = priceAlerts.some(
-          (a) => !a.triggered,
-        )
-          ? "block"
-          : "none";
+        document.getElementById("alertDot").style.display = priceAlerts.some((a) => !a.triggered) ? "block" : "none";
       }
 
       /* === COINS === */
@@ -1829,10 +1281,7 @@
 
       function bulkAdd() {
         const raw = document.getElementById("bulkSymbols").value;
-        const syms = raw
-          .split(/[\n,]+/)
-          .map((s) => normSym(s))
-          .filter((s) => s.length >= 5);
+        const syms = raw.split(/[\n,]+/).map((s) => normSym(s)).filter((s) => s.length >= 5);
         const added = syms.filter((s) => !myCoins.includes(s));
         if (!added.length) return alert("No new coins found.");
         myCoins.push(...added);
@@ -1856,16 +1305,12 @@
         const el = document.getElementById("coinList");
         document.getElementById("coinCount").textContent = myCoins.length;
         if (!myCoins.length) {
-          el.innerHTML =
-            '<div style="font-size:12px;color:var(--dim);padding:8px 0">No coins yet.</div>';
+          el.innerHTML = '<div style="font-size:12px;color:var(--dim);padding:8px 0">No coins yet.</div>';
           return;
         }
-        el.innerHTML = myCoins
-          .map(
-            (s) =>
-              `<div class="coin-item"><span>${s}</span><button class="btn btn-red btn-sm" onclick="removeCoin('${s}')">Remove</button></div>`,
-          )
-          .join("");
+        el.innerHTML = myCoins.map((s) =>
+          `<div class="coin-item"><span>${s}</span><button class="btn btn-red btn-sm" onclick="removeCoin('${s}')">Remove</button></div>`,
+        ).join("");
       }
 
       /* === FAVORITES === */
@@ -1893,28 +1338,21 @@
 
       function toggleFavFilter() {
         showFavOnly = !showFavOnly;
-        document.getElementById("btnFav").className =
-          "btn " + (showFavOnly ? "btn-gold" : "");
+        document.getElementById("btnFav").className = "btn " + (showFavOnly ? "btn-gold" : "");
         render();
       }
 
       /* === POSITIONS === */
       function calcProfit(sym) {
-        const c =
-          coinData[sym + "USDT"] ||
-          Object.values(coinData).find((x) => x.sym === sym);
+        const c = coinData[sym + "USDT"] || Object.values(coinData).find((x) => x.sym === sym);
         if (!c) return { profit: 0, pct: 0, isShort: false };
         const pos = positions[sym] || { coins: 0, entryPrice: 0, type: "long" };
-        if (!pos.coins)
-          return { profit: 0, pct: 0, isShort: pos.type === "short" };
+        if (!pos.coins) return { profit: 0, pct: 0, isShort: pos.type === "short" };
         const isShort = pos.type === "short";
         const profit = isShort
           ? (pos.entryPrice - c.price) * pos.coins
           : (c.price - pos.entryPrice) * pos.coins;
-        const pct =
-          ((isShort ? pos.entryPrice - c.price : c.price - pos.entryPrice) /
-            pos.entryPrice) *
-          100;
+        const pct = ((isShort ? pos.entryPrice - c.price : c.price - pos.entryPrice) / pos.entryPrice) * 100;
         return { profit, pct, isShort };
       }
 
@@ -1960,24 +1398,17 @@
         const tbody = document.getElementById("tbody");
         const q = document.getElementById("search").value.toUpperCase();
 
-        // All tracked coins with data
         const allCoins = myCoins.map((s) => coinData[s]).filter(Boolean);
-
-        // 1) Apply strategy chips
         const chipFiltered = allCoins.filter((c) => matchesActiveChips(c));
         updateChipBadge(chipFiltered.length);
 
-        // 2) Apply text filter + watchlist
         let rows = chipFiltered
           .filter((c) => c.fullSym.toUpperCase().includes(q) || c.sym.toUpperCase().includes(q))
           .filter((c) => !showFavOnly || favorites.includes(c.fullSym));
 
-        // 3) Sort
         rows.sort((a, b) => {
           if (sortCol === 0)
-            return sortAsc
-              ? a.sym.localeCompare(b.sym)
-              : b.sym.localeCompare(a.sym);
+            return sortAsc ? a.sym.localeCompare(b.sym) : b.sym.localeCompare(a.sym);
           const k = COL_KEYS[sortCol];
           if (!k) return 0;
           const A = +a[k] || 0;
@@ -1985,20 +1416,14 @@
           return sortAsc ? A - B : B - A;
         });
 
-        // 4) Update headers with sort indicators
         document.querySelectorAll("#thead th").forEach((th, i) => {
-          const base =
-            th.getAttribute("data-label") ||
-            th.innerText.replace(/[↑↓ ]*$/, "").trim();
+          const base = th.getAttribute("data-label") || th.innerText.replace(/[↑↓ ]*$/, "").trim();
           if (!th.getAttribute("data-label")) th.setAttribute("data-label", base);
-          th.innerHTML =
-            base +
-            (i === sortCol
-              ? `<span style="color:#539bf5;margin-left:2px">${sortAsc ? "↑" : "↓"}</span>`
-              : "");
+          th.innerHTML = base + (i === sortCol
+            ? `<span style="color:#539bf5;margin-left:2px">${sortAsc ? "↑" : "↓"}</span>`
+            : "");
         });
 
-        // 5) Empty state
         if (!rows.length) {
           tbody.innerHTML = `<tr class="loading-row"><td colspan="${TOTAL_COLS}"><div class="empty-state">${
             myCoins.length
@@ -2009,33 +1434,27 @@
           return;
         }
 
-        // 6) Render rows
-        tbody.innerHTML = rows
-          .map((c) => {
-            const sym = c.sym,
-              full = c.fullSym || sym + "USDT";
-            const isFav = favorites.includes(full);
-            const prof = calcProfit(sym);
-            const profHTML =
-              prof.profit !== 0
-                ? `<span class="${prof.profit >= 0 ? "pos" : "neg"}">${prof.profit >= 0 ? "+" : ""}$${Math.abs(prof.profit).toFixed(2)} <small>(${pctStr(prof.pct)})</small></span>`
-                : '<span class="zero">—</span>';
-            const pos = positions[sym];
-            const isOpen = openSym === sym;
-            const posType = pos?.type || "long";
-            const tradeUrl = FUTURES_TRADE_URL(full);
+        tbody.innerHTML = rows.map((c) => {
+          const sym = c.sym, full = c.fullSym || sym + "USDT";
+          const isFav = favorites.includes(full);
+          const prof = calcProfit(sym);
+          const profHTML = prof.profit !== 0
+            ? `<span class="${prof.profit >= 0 ? "pos" : "neg"}">${prof.profit >= 0 ? "+" : ""}$${Math.abs(prof.profit).toFixed(2)} <small>(${pctStr(prof.pct)})</small></span>`
+            : '<span class="zero">—</span>';
+          const pos = positions[sym];
+          const isOpen = openSym === sym;
+          const posType = pos?.type || "long";
+          const tradeUrl = FUTURES_TRADE_URL(full);
 
-            const oiHTML = c.openInterest != null ? fmtVol(c.openInterest) : '<span class="zero">—</span>';
-            const oiDeltaHTML =
-              c.oiDelta != null && isFinite(c.oiDelta)
-                ? `<span class="${pctClass(c.oiDelta)}">${pctStr(c.oiDelta)}</span>`
-                : '<span class="zero">—</span>';
-            const frHTML =
-              c.fundingRate != null && isFinite(c.fundingRate)
-                ? `<span class="${c.fundingRate > 0 ? "pos" : c.fundingRate < 0 ? "neg" : "zero"}">${(c.fundingRate * 100).toFixed(4)}%</span>`
-                : '<span class="zero">—</span>';
+          const oiHTML = c.openInterest != null ? fmtVol(c.openInterest) : '<span class="zero">—</span>';
+          const oiDeltaHTML = c.oiDelta != null && isFinite(c.oiDelta)
+            ? `<span class="${pctClass(c.oiDelta)}">${pctStr(c.oiDelta)}</span>`
+            : '<span class="zero">—</span>';
+          const frHTML = c.fundingRate != null && isFinite(c.fundingRate)
+            ? `<span class="${c.fundingRate > 0 ? "pos" : c.fundingRate < 0 ? "neg" : "zero"}">${(c.fundingRate * 100).toFixed(4)}%</span>`
+            : '<span class="zero">—</span>';
 
-            return `
+          return `
       <tr class="data-row" onclick="toggleRow('${sym}')">
         <td><div class="sym-cell">
           <button class="star-btn${isFav ? " on" : ""}" onclick="toggleStar('${full}',event)">${isFav ? "★" : "☆"}</button>
@@ -2075,16 +1494,14 @@
           </div>
         </div></td>
       </tr>`;
-          })
-          .join("");
+        }).join("");
 
         applyColVis();
         updateAlertDot();
       }
 
       function updatePositionType(sym, type) {
-        if (!positions[sym])
-          positions[sym] = { coins: 0, entryPrice: 0, type: "long" };
+        if (!positions[sym]) positions[sym] = { coins: 0, entryPrice: 0, type: "long" };
         positions[sym].type = type;
         save();
         render();
@@ -2098,11 +1515,9 @@
       /* === COLUMNS === */
       function buildColToggles() {
         document.getElementById("colToggles").innerHTML = Object.entries(COL_LABELS)
-          .map(
-            ([k, label]) =>
-              `<label class="col-toggle"><input type="checkbox" ${visibleCols[k] ? "checked" : ""} onchange="toggleCol('${k}',this.checked)" /> ${label}</label>`,
-          )
-          .join("");
+          .map(([k, label]) =>
+            `<label class="col-toggle"><input type="checkbox" ${visibleCols[k] ? "checked" : ""} onchange="toggleCol('${k}',this.checked)" /> ${label}</label>`,
+          ).join("");
       }
 
       function toggleCol(k, v) {
@@ -2116,16 +1531,13 @@
           const show = visibleCols[k];
           const th = document.querySelectorAll("#thead th")[idx];
           if (th) th.style.display = show ? "" : "none";
-          document
-            .querySelectorAll(`#tbody td:nth-child(${idx + 1})`)
+          document.querySelectorAll(`#tbody td:nth-child(${idx + 1})`)
             .forEach((td) => (td.style.display = show ? "" : "none"));
         });
-        // Profit column at index 14
         const ptSh = visibleCols.profit;
         const ptH = document.querySelectorAll("#thead th")[14];
         if (ptH) ptH.style.display = ptSh ? "" : "none";
-        document
-          .querySelectorAll("#tbody td:nth-child(15)")
+        document.querySelectorAll("#tbody td:nth-child(15)")
           .forEach((td) => (td.style.display = ptSh ? "" : "none"));
       }
 
@@ -2160,6 +1572,7 @@
       function closeAll() {
         document.querySelectorAll(".overlay").forEach((o) => o.classList.remove("open"));
       }
+
       document.addEventListener("keydown", (e) => {
         if (e.key === "Escape") closeAll();
       });
@@ -2169,8 +1582,7 @@
         const el = document.getElementById("scanResults");
         const all = Object.values(coinData);
         if (!all.length) {
-          el.innerHTML =
-            '<div style="text-align:center;padding:20px;color:var(--dim);font-size:12px">No data loaded.<br><small>Hit <strong>Refresh</strong> first.</small></div>';
+          el.innerHTML = '<div style="text-align:center;padding:20px;color:var(--dim);font-size:12px">No data loaded.<br><small>Hit <strong>Refresh</strong> first.</small></div>';
           return;
         }
         all.forEach((c) => {
@@ -2183,22 +1595,13 @@
           let best = null;
           for (const strat of SCAN_STRATEGIES) {
             let match = true;
-            if (strat.drop < 0) {
-              if (!(c.change24h <= strat.drop)) match = false;
-            } else {
-              if (!(c.change24h >= strat.drop)) match = false;
-            }
+            if (strat.drop < 0) { if (!(c.change24h <= strat.drop)) match = false; }
+            else { if (!(c.change24h >= strat.drop)) match = false; }
             if (!(c.volChange >= strat.vol)) match = false;
-            if (strat.vsAvg < 0) {
-              if (!(c.vsAvg <= strat.vsAvg)) match = false;
-            } else {
-              if (!(c.vsAvg >= strat.vsAvg)) match = false;
-            }
+            if (strat.vsAvg < 0) { if (!(c.vsAvg <= strat.vsAvg)) match = false; }
+            else { if (!(c.vsAvg >= strat.vsAvg)) match = false; }
             if (match) {
-              const score =
-                Math.abs(c.change24h) * 0.4 +
-                (c.volChange / 100) * 0.3 +
-                Math.abs(c.vsAvg) * 0.3;
+              const score = Math.abs(c.change24h) * 0.4 + (c.volChange / 100) * 0.3 + Math.abs(c.vsAvg) * 0.3;
               if (!best || score > best.score)
                 best = { coin: c, score, strategyName: strat.name, tag: strat.tag };
             }
@@ -2209,9 +1612,7 @@
         const hits = Array.from(coinScores.values()).sort((a, b) => b.score - a.score);
 
         if (notifEnabled && Notification.permission === "granted") {
-          const newSyms = hits.filter(
-            (h) => !lastScanHits.some((l) => l.sym === h.coin.sym && l.tag === h.tag),
-          );
+          const newSyms = hits.filter((h) => !lastScanHits.some((l) => l.sym === h.coin.sym && l.tag === h.tag));
           if (newSyms.length > 0) {
             const names = newSyms.map((h) => h.coin.sym).slice(0, 5).join(", ");
             new Notification(`Scanner found ${newSyms.length} new opportunities`, {
@@ -2224,21 +1625,18 @@
 
         document.getElementById("scanDot").style.display = hits.length ? "block" : "none";
         if (!hits.length) {
-          el.innerHTML =
-            '<div style="text-align:center;padding:14px;color:var(--dim);font-size:12px">No coins match any strategy.<br><small>Try adding more coins or wait for market moves.</small></div>';
+          el.innerHTML = '<div style="text-align:center;padding:14px;color:var(--dim);font-size:12px">No coins match any strategy.<br><small>Try adding more coins or wait for market moves.</small></div>';
           return;
         }
 
         el.innerHTML =
           `<div style="font-size:11px;color:var(--dim);margin-bottom:8px">${hits.length} opportunities found</div>` +
-          hits
-            .map((h) => {
-              const c = h.coin;
-              const scoreColor =
-                h.score > 15 ? "#da3633" : h.score > 8 ? "#e3b341" : "#26a641";
-              const tagClass = h.tag === "LONG" ? "tag-long" : "tag-short";
-              const binanceUrl = FUTURES_TRADE_URL(c.fullSym);
-              return `<div class="scan-card">
+          hits.map((h) => {
+            const c = h.coin;
+            const scoreColor = h.score > 15 ? "#da3633" : h.score > 8 ? "#e3b341" : "#26a641";
+            const tagClass = h.tag === "LONG" ? "tag-long" : "tag-short";
+            const binanceUrl = FUTURES_TRADE_URL(c.fullSym);
+            return `<div class="scan-card">
         <div class="sc-header">
           <a class="sc-sym" href="${binanceUrl}" target="_blank" onclick="event.stopPropagation()">${c.sym}</a>
           <span style="display:flex;gap:4px;align-items:center">
@@ -2259,8 +1657,7 @@
           </div>
         </div>
       </div>`;
-            })
-            .join("");
+          }).join("");
       }
 
       /* === EXPORT / IMPORT === */
