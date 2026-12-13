@@ -1,1082 +1,1356 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Futures Tracker</title>
-    <script src="https://cdn.jsdelivr.net/npm/luxon@3.4.4/build/global/luxon.min.js"></script>
-    <style>
-      * { box-sizing: border-box; margin: 0; padding: 0; }
-      body {
-        font-family: "Inter", system-ui, -apple-system, sans-serif;
-        background: #0b0e11;
-        color: #e6edf3;
-        min-height: 100vh;
-        line-height: 1.4;
-      }
-      :root {
-        --green: #26a641; --red: #da3633; --blue: #388bfd; --gold: #e3b341;
-        --border: #2d333b; --surface: #12171d; --surface2: #1a2028;
-        --dim: #768390; --accent: #539bf5;
-      }
-      .app { display: flex; flex-direction: column; height: 100vh; }
-      .topbar {
-        display: flex; align-items: center; gap: 8px; padding: 10px 16px;
-        background: var(--surface); border-bottom: 1px solid var(--border);
-        flex-wrap: wrap; position: sticky; top: 0; z-index: 100; min-height: 48px;
-      }
-      .topbar .logo {
-        display: flex; align-items: center; gap: 7px; font-weight: 700;
-        font-size: 15px; color: #fff; white-space: nowrap; margin-right: 4px;
-      }
-      .topbar .logo svg {
-        width: 18px; height: 18px; stroke: var(--accent); fill: none;
-        stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
-      }
-      .futures-badge {
-        font-size: 9px; font-weight: 700; letter-spacing: 0.06em;
-        padding: 2px 5px; border-radius: 3px;
-        background: rgba(227, 179, 65, 0.15); color: var(--gold); margin-left: 2px;
-      }
-      .spacer { flex: 1; }
-      .status-dot {
-        width: 7px; height: 7px; border-radius: 50%;
-        background: var(--green); display: inline-block; margin-right: 4px;
-      }
-      .status-text { font-size: 11px; color: var(--dim); white-space: nowrap; }
-      .btn {
-        display: inline-flex; align-items: center; gap: 5px;
-        padding: 6px 12px; border: 1px solid var(--border); border-radius: 6px;
-        font-size: 12px; font-weight: 500; cursor: pointer;
-        transition: all 0.15s; white-space: nowrap;
-        background: var(--surface2); color: #e6edf3; font-family: inherit;
-      }
-      .btn:hover { border-color: #539bf5; background: #1c2530; }
-      .btn:active { transform: scale(0.97); }
-      .btn-accent { background: #1f6feb; border-color: #1f6feb; color: #fff; }
-      .btn-accent:hover { background: #388bfd; border-color: #388bfd; }
-      .btn-green { background: #1a7f37; border-color: #1a7f37; color: #fff; }
-      .btn-green:hover { background: #26a641; border-color: #26a641; }
-      .btn-red { background: #b62324; border-color: #b62324; color: #fff; }
-      .btn-red:hover { background: #da3633; border-color: #da3633; }
-      .btn-gold { background: #9e6a03; border-color: #9e6a03; color: #fff; }
-      .btn-gold:hover { background: #e3b341; border-color: #e3b341; color: #0b0e11; }
-      .btn-sm { padding: 4px 8px; font-size: 11px; border-radius: 4px; }
-      .btn-icon {
-        padding: 6px 7px; border-radius: 6px; background: transparent;
-        border: 1px solid var(--border); cursor: pointer; color: #e6edf3;
-        display: inline-flex; align-items: center;
-      }
-      .btn-icon:hover { background: var(--surface2); border-color: #539bf5; }
-      .btn-icon svg {
-        width: 15px; height: 15px; stroke: currentColor; fill: none;
-        stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
-      }
-      .search-wrap { position: relative; display: flex; align-items: center; }
-      .search-wrap svg {
-        position: absolute; left: 8px; width: 13px; height: 13px;
-        stroke: var(--dim); fill: none; stroke-width: 2;
-        stroke-linecap: round; stroke-linejoin: round; pointer-events: none;
-      }
-      #search {
-        padding: 6px 8px 6px 26px; border-radius: 6px;
-        border: 1px solid var(--border); background: #0b0e11; color: #e6edf3;
-        font-size: 12px; width: 150px; font-family: inherit;
-      }
-      #search:focus { outline: none; border-color: var(--accent); }
-      .content { flex: 1; overflow: auto; padding: 12px 16px; }
-      .progress-bar {
-        height: 2px; background: var(--accent); width: 0%;
-        transition: width 0.3s ease; border-radius: 1px; margin-bottom: 10px;
-      }
-      .chip-bar {
-        display: flex; align-items: center; gap: 6px;
-        padding: 8px 0 10px; flex-wrap: wrap;
-      }
-      .chip {
-        display: inline-flex; align-items: center; gap: 5px;
-        padding: 5px 10px; border-radius: 14px;
-        border: 1px solid var(--border); background: var(--surface2);
-        color: #c9d1d9; font-size: 11px; font-weight: 500; cursor: pointer;
-        white-space: nowrap; font-family: inherit; transition: all 0.12s;
-      }
-      .chip:hover { border-color: var(--accent); color: #fff; }
-      .chip.on {
-        background: rgba(83, 155, 245, 0.15); border-color: var(--accent);
-        color: #79b8ff; box-shadow: 0 0 0 1px rgba(83, 155, 245, 0.25) inset;
-      }
-      .chip-clear { background: transparent; color: var(--dim); border-color: transparent; }
-      .chip-clear:hover { color: var(--red); border-color: var(--red); }
-      .chip-badge {
-        font-size: 10px; padding: 3px 8px; border-radius: 10px;
-        background: var(--accent); color: #fff; font-weight: 600;
-        margin-left: auto; letter-spacing: 0.02em;
-      }
-      .chip-badge.zero { background: var(--border); color: var(--dim); }
-      .chip-badge.hidden { display: none; }
-      .table-wrap {
-        border-radius: 8px; overflow-x: auto;
-        border: 1px solid var(--border); background: var(--surface);
-      }
-      table { width: 100%; border-collapse: collapse; font-size: 12px; }
-      th, td {
-        padding: 9px 10px; text-align: right;
-        border-bottom: 1px solid var(--border); white-space: nowrap;
-      }
-      th {
-        background: var(--surface2); cursor: pointer; user-select: none;
-        font-size: 11px; font-weight: 600; color: var(--dim);
-        letter-spacing: 0.03em;
-      }
-      th:hover { background: #222830; color: #e6edf3; }
-      th:first-child, td:first-child { text-align: left; }
-      tr:last-child td { border-bottom: none; }
-      tr.data-row:hover { background: #1a2028; cursor: pointer; }
-      .sym-cell { display: flex; align-items: center; gap: 6px; }
-      .sym-link {
-        color: #539bf5; font-weight: 600; font-size: 13px; cursor: pointer;
-        text-decoration: none; display: inline-flex; align-items: center; gap: 3px;
-      }
-      .sym-link:hover { text-decoration: underline; color: #79b8ff; }
-      .sym-link svg {
-        width: 11px; height: 11px; stroke: currentColor; fill: none;
-        stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; opacity: 0.6;
-      }
-      .star-btn {
-        background: none; border: none; cursor: pointer; padding: 2px;
-        line-height: 1; color: var(--dim); font-size: 14px; transition: transform 0.15s;
-      }
-      .star-btn:hover { transform: scale(1.25); }
-      .star-btn.on { color: #e3b341; }
-      .pos { color: #26a641; font-weight: 600; }
-      .neg { color: #da3633; font-weight: 600; }
-      .zero { color: var(--dim); }
-      .loading-row td { text-align: center; padding: 50px; color: var(--dim); }
-      .empty-state { text-align: center; padding: 48px 20px; color: var(--dim); font-size: 13px; }
-      .empty-state strong { color: #539bf5; }
-      .expand-row td { padding: 0; }
-      .expand-inner {
-        padding: 14px 18px; background: #0b0e11;
-        border-top: 1px solid var(--border);
-      }
-      .expand-inner h4 { font-size: 12px; font-weight: 600; margin-bottom: 10px; color: #e6edf3; }
-      .pos-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
-      .pos-field label {
-        font-size: 10px; color: var(--dim); display: block;
-        margin-bottom: 3px; text-transform: uppercase; letter-spacing: 0.05em;
-      }
-      .pos-field input, .pos-field select {
-        width: 100%; padding: 6px 8px; border-radius: 4px;
-        border: 1px solid var(--border); background: var(--surface);
-        color: #e6edf3; font-size: 12px; font-family: inherit;
-      }
-      .pos-field input:focus, .pos-field select:focus {
-        outline: none; border-color: var(--accent);
-      }
-      .pos-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
-      .pos-msg { font-size: 12px; margin: 8px 0; }
-      .overlay {
-        display: none; position: fixed; inset: 0;
-        background: rgba(0, 0, 0, 0.65); z-index: 200;
-        align-items: flex-start; justify-content: flex-end; padding: 52px 12px 12px;
-      }
-      .overlay.open { display: flex; }
-      .panel {
-        background: var(--surface); border: 1px solid var(--border);
-        border-radius: 10px; padding: 16px; width: 400px;
-        max-height: calc(100vh - 80px); overflow-y: auto;
-        animation: slideIn 0.15s ease;
-      }
-      @keyframes slideIn {
-        from { opacity: 0; transform: translateY(-6px); }
-        to { opacity: 1; transform: translateY(0); }
-      }
-      .panel h3 { font-size: 14px; font-weight: 600; margin-bottom: 12px; color: #e6edf3; }
-      .panel label {
-        font-size: 11px; color: var(--dim); display: block;
-        margin-bottom: 3px; text-transform: uppercase; letter-spacing: 0.04em;
-      }
-      .panel input[type="text"], .panel input[type="number"],
-      .panel select, .panel textarea {
-        width: 100%; padding: 7px 9px; border-radius: 5px;
-        border: 1px solid var(--border); background: #0b0e11;
-        color: #e6edf3; font-size: 12px; margin-bottom: 8px; font-family: inherit;
-      }
-      .panel input:focus, .panel select:focus, .panel textarea:focus {
-        outline: none; border-color: var(--accent);
-      }
-      .panel textarea { resize: vertical; font-family: "SF Mono", "Consolas", monospace; }
-      .panel-footer { display: flex; gap: 6px; margin-top: 12px; }
-      .panel-footer .btn { flex: 1; justify-content: center; }
-      .sep { height: 1px; background: var(--border); margin: 12px 0; }
-      .panel-section {
-        font-size: 10px; font-weight: 600; text-transform: uppercase;
-        letter-spacing: 0.07em; color: var(--dim); margin-bottom: 6px;
-      }
-      .coin-item {
-        display: flex; align-items: center; gap: 6px; padding: 5px 0;
-        border-bottom: 1px solid var(--border); font-size: 12px;
-      }
-      .coin-item:last-child { border-bottom: none; }
-      .coin-item span { flex: 1; }
-      .coin-list { max-height: 240px; overflow-y: auto; margin: 8px 0; }
-      .col-toggle {
-        display: flex; align-items: center; gap: 7px; padding: 4px 0;
-        font-size: 12px; cursor: pointer;
-      }
-      .col-toggle input { accent-color: var(--accent); }
-      .alert-item {
-        display: flex; align-items: center; gap: 6px; padding: 6px 0;
-        border-bottom: 1px solid var(--border); font-size: 12px;
-      }
-      .alert-item:last-child { border-bottom: none; }
-      .alert-item span { flex: 1; color: var(--dim); }
-      .alert-badge {
-        font-size: 9px; padding: 2px 5px; border-radius: 3px;
-        font-weight: 600; text-transform: uppercase;
-      }
-      .badge-up { background: rgba(38, 166, 65, 0.15); color: #26a641; }
-      .badge-down { background: rgba(218, 54, 51, 0.15); color: #da3633; }
-      .notif-dot {
-        width: 6px; height: 6px; background: #da3633; border-radius: 50%;
-        position: absolute; top: 4px; right: 4px; display: none;
-      }
-      .toggle-row {
-        display: flex; align-items: center; justify-content: space-between;
-        padding: 6px 0; font-size: 12px;
-      }
-      .toggle-row span { color: #e6edf3; }
-      .toggle-switch {
-        position: relative; width: 38px; height: 20px;
-        background: var(--border); border-radius: 10px; cursor: pointer;
-        transition: background 0.2s;
-      }
-      .toggle-switch.active { background: #1f6feb; }
-      .toggle-switch::after {
-        content: ""; position: absolute; top: 2px; left: 2px;
-        width: 16px; height: 16px; background: #fff; border-radius: 50%;
-        transition: transform 0.2s;
-      }
-      .toggle-switch.active::after { transform: translateX(18px); }
-      .scan-card {
-        background: #0b0e11; border: 1px solid var(--border);
-        border-radius: 7px; padding: 10px; margin-bottom: 7px;
-      }
-      .scan-card .sc-header {
-        display: flex; align-items: center; justify-content: space-between;
-        margin-bottom: 6px;
-      }
-      .scan-card .sc-sym {
-        font-weight: 700; color: #539bf5; font-size: 13px; text-decoration: none;
-      }
-      .scan-card .sc-sym:hover { text-decoration: underline; color: #79b8ff; }
-      .scan-card .sc-score {
-        font-size: 10px; font-weight: 700; padding: 2px 7px;
-        border-radius: 3px; background: rgba(218, 54, 51, 0.12); color: #da3633;
-      }
-      .scan-card .sc-grid {
-        display: grid; grid-template-columns: 1fr 1fr 1fr;
-        gap: 4px; font-size: 11px; text-align: center;
-      }
-      .scan-card .sc-grid .sc-val { font-weight: 700; }
-      .suggestion-tag {
-        display: inline-block; font-size: 9px; font-weight: 700;
-        padding: 2px 6px; border-radius: 3px; text-transform: uppercase;
-        margin-left: 4px;
-      }
-      .tag-long { background: rgba(38, 166, 65, 0.15); color: #26a641; }
-      .tag-short { background: rgba(218, 54, 51, 0.15); color: #da3633; }
-      .mover-row {
-        display: flex; align-items: center; gap: 6px; padding: 6px 0;
-        border-bottom: 1px solid var(--border); font-size: 12px;
-      }
-      .mover-row:last-child { border-bottom: none; }
-      .mover-row .m-sym { flex: 1; font-weight: 600; color: #539bf5; font-size: 12px; }
-      .mover-row .m-price { font-size: 11px; color: var(--dim); min-width: 80px; text-align: right; }
-      .mover-row .m-chg { font-size: 12px; font-weight: 600; min-width: 62px; text-align: right; }
-    </style>
-  </head>
-  <body>
-    <div class="app">
-      <div class="topbar">
-        <span class="logo">
-          <svg viewBox="0 0 24 24">
-            <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />
-            <polyline points="16 7 22 7 22 13" />
-          </svg>
-          Tracker
-          <span class="futures-badge">FUTURES</span>
-        </span>
-        <div class="search-wrap">
-          <svg viewBox="0 0 24 24">
-            <circle cx="11" cy="11" r="8" />
-            <line x1="21" y1="21" x2="16.65" y2="16.65" />
-          </svg>
-          <input type="text" id="search" placeholder="Filter coins…" oninput="render()" />
-        </div>
-        <button class="btn" id="btnFav" onclick="toggleFavFilter()">⭐ Watchlist</button>
-        <button class="btn btn-green" onclick="manualRefresh()">↻ Refresh</button>
-        <button class="btn btn-accent" onclick="openPanel('managePanel')">Manage</button>
-        <button class="btn" onclick="openPanel('moversPanel')" style="position: relative">📈 Movers</button>
-        <button class="btn" onclick="openPanel('alertPanel')" style="position: relative">🔔 Alerts<span class="notif-dot" id="alertDot"></span></button>
-        <button class="btn btn-gold" onclick="openPanel('scannerPanel')" style="position: relative">🔍 Scan<span class="notif-dot" id="scanDot" style="background: #26a641"></span></button>
-        <button class="btn-icon" onclick="openPanel('colPanel')" title="Columns">
-          <svg viewBox="0 0 24 24">
-            <line x1="3" y1="12" x2="21" y2="12" />
-            <line x1="3" y1="6" x2="21" y2="6" />
-            <line x1="3" y1="18" x2="21" y2="18" />
-          </svg>
-        </button>
-        <button class="btn-icon" onclick="openPanel('settingsPanel')" title="Settings">
-          <svg viewBox="0 0 24 24">
-            <circle cx="12" cy="12" r="3" />
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></svg>
-        </button>
-        <div class="spacer"></div>
-        <span class="status-dot" id="statusDot"></span>
-        <span class="status-text" id="statusText">Ready</span>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Futures Tracker</title>
+  <script src="https://cdn.jsdelivr.net/npm/luxon@3.4.4/build/global/luxon.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Inter", system-ui, -apple-system, sans-serif;
+      background: #0b0e11;
+      color: #e6edf3;
+      min-height: 100vh;
+      line-height: 1.4;
+    }
+    :root {
+      --green: #26a641;
+      --red: #da3633;
+      --blue: #388bfd;
+      --gold: #e3b341;
+      --border: #2d333b;
+      --surface: #12171d;
+      --surface2: #1a2028;
+      --dim: #768390;
+      --accent: #539bf5;
+    }
+    .app { display: flex; flex-direction: column; height: 100vh; }
+    .topbar {
+      display: flex; align-items: center; gap: 8px; padding: 10px 16px;
+      background: var(--surface); border-bottom: 1px solid var(--border);
+      flex-wrap: wrap; position: sticky; top: 0; z-index: 100; min-height: 48px;
+    }
+    .topbar .logo {
+      display: flex; align-items: center; gap: 7px; font-weight: 700;
+      font-size: 15px; color: #fff; white-space: nowrap; margin-right: 4px;
+    }
+    .topbar .logo svg {
+      width: 18px; height: 18px; stroke: var(--accent); fill: none;
+      stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+    }
+    .futures-badge {
+      font-size: 9px; font-weight: 700; letter-spacing: 0.06em; padding: 2px 5px;
+      border-radius: 3px; background: rgba(227, 179, 65, 0.15); color: var(--gold); margin-left: 2px;
+    }
+    .spacer { flex: 1; }
+    .status-pill {
+      display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px;
+      border-radius: 12px; background: var(--surface2); border: 1px solid var(--border);
+      font-size: 11px; color: #c9d1d9; white-space: nowrap;
+    }
+    .status-dot {
+      width: 7px; height: 7px; border-radius: 50%; background: var(--gold);
+      display: inline-block;
+    }
+    .status-dot.live { background: var(--green); }
+    .status-text { font-size: 11px; color: var(--dim); white-space: nowrap; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 5px; padding: 6px 12px;
+      border: 1px solid var(--border); border-radius: 6px; font-size: 12px;
+      font-weight: 500; cursor: pointer; transition: all 0.15s; white-space: nowrap;
+      background: var(--surface2); color: #e6edf3; font-family: inherit;
+    }
+    .btn:hover { border-color: #539bf5; background: #1c2530; }
+    .btn:active { transform: scale(0.97); }
+    .btn-accent { background: #1f6feb; border-color: #1f6feb; color: #fff; }
+    .btn-accent:hover { background: #388bfd; border-color: #388bfd; }
+    .btn-green { background: #1a7f37; border-color: #1a7f37; color: #fff; }
+    .btn-green:hover { background: #26a641; border-color: #26a641; }
+    .btn-red { background: #b62324; border-color: #b62324; color: #fff; }
+    .btn-red:hover { background: #da3633; border-color: #da3633; }
+    .btn-gold { background: #9e6a03; border-color: #9e6a03; color: #fff; }
+    .btn-gold:hover { background: #e3b341; border-color: #e3b341; color: #0b0e11; }
+    .btn-sm { padding: 4px 8px; font-size: 11px; border-radius: 4px; }
+    .btn-icon {
+      padding: 6px 7px; border-radius: 6px; background: transparent;
+      border: 1px solid var(--border); cursor: pointer; color: #e6edf3;
+      display: inline-flex; align-items: center;
+    }
+    .btn-icon:hover { background: var(--surface2); border-color: #539bf5; }
+    .btn-icon svg {
+      width: 15px; height: 15px; stroke: currentColor; fill: none;
+      stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+    }
+    .search-wrap { position: relative; display: flex; align-items: center; }
+    .search-wrap svg {
+      position: absolute; left: 8px; width: 13px; height: 13px; stroke: var(--dim);
+      fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none;
+    }
+    #search {
+      padding: 6px 8px 6px 26px; border-radius: 6px; border: 1px solid var(--border);
+      background: #0b0e11; color: #e6edf3; font-size: 12px; width: 145px; font-family: inherit;
+    }
+    #search:focus { outline: none; border-color: var(--accent); }
+    .content { flex: 1; overflow: auto; padding: 12px 16px; }
+    .progress-bar {
+      height: 2px; background: var(--accent); width: 0%;
+      transition: width 0.25s ease; border-radius: 1px; margin-bottom: 10px;
+    }
+    .chip-bar { display: flex; align-items: center; gap: 6px; padding: 8px 0 10px; flex-wrap: wrap; }
+    .chip {
+      display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px;
+      border-radius: 14px; border: 1px solid var(--border); background: var(--surface2);
+      color: #c9d1d9; font-size: 11px; font-weight: 500; cursor: pointer;
+      white-space: nowrap; font-family: inherit; transition: all 0.12s;
+    }
+    .chip:hover { border-color: var(--accent); color: #fff; }
+    .chip.on {
+      background: rgba(83, 155, 245, 0.15); border-color: var(--accent);
+      color: #79b8ff; box-shadow: 0 0 0 1px rgba(83, 155, 245, 0.25) inset;
+    }
+    .chip-clear { background: transparent; color: var(--dim); border-color: transparent; }
+    .chip-clear:hover { color: var(--red); border-color: var(--red); }
+    .chip-badge {
+      font-size: 10px; padding: 3px 8px; border-radius: 10px; background: var(--accent);
+      color: #fff; font-weight: 600; margin-left: auto; letter-spacing: 0.02em;
+    }
+    .chip-badge.zero { background: var(--border); color: var(--dim); }
+    .chip-badge.hidden { display: none; }
+    .table-wrap {
+      border-radius: 8px; overflow-x: auto; border: 1px solid var(--border);
+      background: var(--surface);
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td {
+      padding: 9px 10px; text-align: right; border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    th {
+      background: var(--surface2); cursor: pointer; user-select: none;
+      font-size: 11px; font-weight: 600; color: var(--dim); letter-spacing: 0.03em;
+    }
+    th:hover { background: #222830; color: #e6edf3; }
+    th:first-child, td:first-child { text-align: left; }
+    tr:last-child td { border-bottom: none; }
+    tr.data-row:hover { background: #1a2028; cursor: pointer; }
+    tr.data-row.row-flash { background: rgba(83, 155, 245, 0.14); transition: background 0.6s ease; }
+    .sym-cell { display: flex; align-items: center; gap: 6px; }
+    .sym-link {
+      color: #539bf5; font-weight: 600; font-size: 13px; cursor: pointer;
+      text-decoration: none; display: inline-flex; align-items: center; gap: 3px;
+    }
+    .sym-link:hover { text-decoration: underline; color: #79b8ff; }
+    .hot-pill {
+      font-size: 9px; font-weight: 700; padding: 1px 4px; border-radius: 3px;
+      background: rgba(227, 179, 65, 0.16); color: var(--gold);
+    }
+    .star-btn {
+      background: none; border: none; cursor: pointer; padding: 2px; line-height: 1;
+      color: var(--dim); font-size: 14px; transition: transform 0.15s;
+    }
+    .star-btn:hover { transform: scale(1.25); }
+    .star-btn.on { color: #e3b341; }
+    .pos { color: #26a641; font-weight: 600; }
+    .neg { color: #da3633; font-weight: 600; }
+    .zero { color: var(--dim); }
+    .loading-row td { text-align: center; padding: 50px; color: var(--dim); }
+    .empty-state { text-align: center; padding: 48px 20px; color: var(--dim); font-size: 13px; }
+    .empty-state strong { color: #539bf5; }
+    .expand-row td { padding: 0; }
+    .expand-inner { padding: 14px 18px; background: #0b0e11; border-top: 1px solid var(--border); }
+    .expand-inner h4 { font-size: 12px; font-weight: 600; margin-bottom: 10px; color: #e6edf3; }
+    .pos-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+    .pos-field label {
+      font-size: 10px; color: var(--dim); display: block; margin-bottom: 3px;
+      text-transform: uppercase; letter-spacing: 0.05em;
+    }
+    .pos-field input, .pos-field select {
+      width: 100%; padding: 6px 8px; border-radius: 4px; border: 1px solid var(--border);
+      background: var(--surface); color: #e6edf3; font-size: 12px; font-family: inherit;
+    }
+    .pos-field input:focus, .pos-field select:focus { outline: none; border-color: var(--accent); }
+    .pos-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .pos-msg { font-size: 12px; margin: 8px 0; }
+    .overlay {
+      display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.65);
+      z-index: 200; align-items: flex-start; justify-content: flex-end; padding: 52px 12px 12px;
+    }
+    .overlay.open { display: flex; }
+    .panel {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+      padding: 16px; width: 410px; max-height: calc(100vh - 80px); overflow-y: auto;
+      animation: slideIn 0.15s ease;
+    }
+    @keyframes slideIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
+    .panel h3 { font-size: 14px; font-weight: 600; margin-bottom: 12px; color: #e6edf3; }
+    .panel label {
+      font-size: 11px; color: var(--dim); display: block; margin-bottom: 3px;
+      text-transform: uppercase; letter-spacing: 0.04em;
+    }
+    .panel input[type="text"], .panel input[type="number"], .panel select, .panel textarea {
+      width: 100%; padding: 7px 9px; border-radius: 5px; border: 1px solid var(--border);
+      background: #0b0e11; color: #e6edf3; font-size: 12px; margin-bottom: 8px; font-family: inherit;
+    }
+    .panel input:focus, .panel select:focus, .panel textarea:focus { outline: none; border-color: var(--accent); }
+    .panel textarea { resize: vertical; font-family: "SF Mono", "Consolas", monospace; }
+    .panel-footer { display: flex; gap: 6px; margin-top: 12px; }
+    .panel-footer .btn { flex: 1; justify-content: center; }
+    .sep { height: 1px; background: var(--border); margin: 12px 0; }
+    .panel-section {
+      font-size: 10px; font-weight: 600; text-transform: uppercase;
+      letter-spacing: 0.07em; color: var(--dim); margin-bottom: 6px;
+    }
+    .coin-item {
+      display: flex; align-items: center; gap: 6px; padding: 5px 0;
+      border-bottom: 1px solid var(--border); font-size: 12px;
+    }
+    .coin-item:last-child { border-bottom: none; }
+    .coin-item span { flex: 1; }
+    .coin-list { max-height: 240px; overflow-y: auto; margin: 8px 0; }
+    .col-toggle { display: flex; align-items: center; gap: 7px; padding: 4px 0; font-size: 12px; cursor: pointer; }
+    .col-toggle input { accent-color: var(--accent); }
+    .alert-item {
+      display: flex; align-items: center; gap: 6px; padding: 6px 0;
+      border-bottom: 1px solid var(--border); font-size: 12px;
+    }
+    .alert-item:last-child { border-bottom: none; }
+    .alert-item span { flex: 1; color: var(--dim); }
+    .alert-badge { font-size: 9px; padding: 2px 5px; border-radius: 3px; font-weight: 600; text-transform: uppercase; }
+    .badge-up { background: rgba(38, 166, 65, 0.15); color: #26a641; }
+    .badge-down { background: rgba(218, 54, 51, 0.15); color: #da3633; }
+    .notif-dot {
+      width: 6px; height: 6px; background: #da3633; border-radius: 50%;
+      position: absolute; top: 4px; right: 4px; display: none;
+    }
+    .toggle-row { display: flex; align-items: center; justify-content: space-between; padding: 6px 0; font-size: 12px; }
+    .toggle-row span { color: #e6edf3; }
+    .toggle-switch {
+      position: relative; width: 38px; height: 20px; background: var(--border);
+      border-radius: 10px; cursor: pointer; transition: background 0.2s;
+    }
+    .toggle-switch.active { background: #1f6feb; }
+    .toggle-switch::after {
+      content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px;
+      background: #fff; border-radius: 50%; transition: transform 0.2s;
+    }
+    .toggle-switch.active::after { transform: translateX(18px); }
+    .scan-card {
+      background: #0b0e11; border: 1px solid var(--border); border-radius: 7px;
+      padding: 10px; margin-bottom: 7px;
+    }
+    .scan-card .sc-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+    .scan-card .sc-sym { font-weight: 700; color: #539bf5; font-size: 13px; text-decoration: none; }
+    .scan-card .sc-sym:hover { text-decoration: underline; color: #79b8ff; }
+    .scan-card .sc-score {
+      font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 3px;
+      background: rgba(83, 155, 245, 0.15); color: #79b8ff;
+    }
+    .scan-card .sc-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; font-size: 11px; text-align: center; }
+    .scan-card .sc-grid .sc-val { font-weight: 700; }
+    .suggestion-tag {
+      display: inline-block; font-size: 9px; font-weight: 700; padding: 2px 6px;
+      border-radius: 3px; text-transform: uppercase; margin-left: 4px;
+    }
+    .tag-long { background: rgba(38, 166, 65, 0.15); color: #26a641; }
+    .tag-short { background: rgba(218, 54, 51, 0.15); color: #da3633; }
+    .mover-row {
+      display: flex; align-items: center; gap: 6px; padding: 6px 0;
+      border-bottom: 1px solid var(--border); font-size: 12px;
+    }
+    .mover-row:last-child { border-bottom: none; }
+    .mover-row .m-sym { flex: 1; font-weight: 600; color: #539bf5; font-size: 12px; }
+    .mover-row .m-price { font-size: 11px; color: var(--dim); min-width: 80px; text-align: right; }
+    .mover-row .m-chg { font-size: 12px; font-weight: 600; min-width: 62px; text-align: right; }
+    #toastStack {
+      position: fixed; right: 16px; bottom: 16px; z-index: 9999;
+      display: flex; flex-direction: column; gap: 8px; max-width: 350px;
+    }
+    .toast-card {
+      background: var(--surface); color: #e6edf3; border: 1px solid var(--border);
+      border-left: 4px solid var(--green); border-radius: 8px; padding: 10px 12px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55); cursor: pointer; font-size: 12px;
+      animation: slideIn 0.15s ease;
+    }
+    .toast-card.short { border-left-color: var(--red); }
+    .toast-card.price { border-left-color: var(--gold); }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="topbar">
+      <span class="logo">
+        <svg viewBox="0 0 24 24">
+          <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />
+          <polyline points="16 7 22 7 22 13" />
+        </svg>
+        Tracker <span class="futures-badge">FUTURES</span>
+      </span>
+      <div class="search-wrap">
+        <svg viewBox="0 0 24 24">
+          <circle cx="11" cy="11" r="8" />
+          <line x1="21" y1="21" x2="16.65" y2="16.65" />
+        </svg>
+        <input type="text" id="search" placeholder="Filter coins…" oninput="render()" />
       </div>
-
-      <div class="content">
-        <div class="progress-bar" id="progressBar"></div>
-
-        <div class="chip-bar" id="chipBar">
-          <button class="chip" id="chip-volsurge" onclick="toggleChip('volsurge')" title="Vol Δ ≥150% • 24h ≥+5% • Vol ≥$5M">Vol Surge ↑</button>
-          <button class="chip" id="chip-dipvol" onclick="toggleChip('dipvol')" title="Vol Δ ≥200% • 24h ≤−5% • Vol ≥$5M">Dip + Vol Spike</button>
-          <button class="chip" id="chip-abovehigh" onclick="toggleChip('abovehigh')" title="Price > Avg High • Vol Δ ≥50%">Above Avg High</button>
-          <button class="chip" id="chip-belowlow" onclick="toggleChip('belowlow')" title="Price < Avg Low • 7d <0 • Vol ≥$2M">Below Avg Low</button>
-          <button class="chip" id="chip-trend" onclick="toggleChip('trend')" title="24h >0 • 7d ≥+15% • vsAvg >0 • Vol ≥$10M">Trend + Liquidity</button>
-          <button class="chip" id="chip-freshlong" onclick="toggleChip('freshlong')" title="Vol Δ ≥100% • OI Δ ≥+5% • 24h ≥+3%">Vol ↑ + OI ↑</button>
-          <button class="chip" id="chip-squeeze" onclick="toggleChip('squeeze')" title="Vol Δ ≥150% • |Funding| ≥0.03%">Extreme Funding</button>
-          <button class="chip chip-clear" onclick="clearChips()">✕ Clear All</button>
-          <span class="chip-badge hidden" id="chipBadge">0 matches</span>
-        </div>
-
-        <div class="table-wrap">
-          <table>
-            <thead id="thead">
-              <tr>
-                <th onclick="sortBy(0)" data-label="Coin">Coin</th>
-                <th onclick="sortBy(1)" data-label="vs Avg">vs Avg</th>
-                <th onclick="sortBy(2)" data-label="Vol Δ">Vol Δ</th>
-                <th onclick="sortBy(3)" data-label="24h %">24h %</th>
-                <th onclick="sortBy(4)" data-label="7d %">7d %</th>
-                <th onclick="sortBy(5)" data-label="30d %">30d %</th>
-                <th onclick="sortBy(6)" data-label="Price">Price</th>
-                <th onclick="sortBy(7)" data-label="Avg Price">Avg Price</th>
-                <th onclick="sortBy(8)" data-label="Avg High">Avg High</th>
-                <th onclick="sortBy(9)" data-label="Avg Low">Avg Low</th>
-                <th onclick="sortBy(10)" data-label="24h Vol">24h Vol</th>
-                <th onclick="sortBy(11)" data-label="OI">OI</th>
-                <th onclick="sortBy(12)" data-label="OI Δ">OI Δ</th>
-                <th onclick="sortBy(13)" data-label="Funding">Funding</th>
-                <th data-label="Profit">Profit</th>
-              </tr>
-            </thead>
-            <tbody id="tbody">
-              <tr class="loading-row"><td colspan="15">Loading…</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
+      <button class="btn" id="btnFav" onclick="toggleFavFilter()">⭐ Watchlist</button>
+      <button class="btn btn-green" onclick="manualRefresh()">↻ Refresh</button>
+      <button class="btn btn-accent" onclick="openPanel('managePanel')">Manage</button>
+      <button class="btn" onclick="openPanel('moversPanel')">📈 Movers</button>
+      <button class="btn" onclick="openPanel('alertPanel')" style="position: relative">
+        🔔 Alerts <span class="notif-dot" id="alertDot"></span>
+      </button>
+      <button class="btn btn-gold" onclick="openPanel('scannerPanel')" style="position: relative">
+        🔍 Scan <span class="notif-dot" id="scanDot" style="background: #26a641"></span>
+      </button>
+      <button class="btn-icon" onclick="openPanel('colPanel')" title="Columns">
+        <svg viewBox="0 0 24 24">
+          <line x1="3" y1="12" x2="21" y2="12" />
+          <line x1="3" y1="6" x2="21" y2="6" />
+          <line x1="3" y1="18" x2="21" y2="18" />
+        </svg>
+      </button>
+      <button class="btn-icon" onclick="openPanel('settingsPanel')" title="Settings">
+        <svg viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="3" />
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+        </svg>
+      </button>
+      <div class="spacer"></div>
+      <span class="status-pill" title="Binance Futures Live WebSocket + Hot Watch">
+        <span class="status-dot" id="wsDot"></span>
+        <span id="wsLabel">Connecting WS…</span>
+      </span>
+      <span class="status-text" id="statusText">Ready</span>
     </div>
 
-    <!-- TOP MOVERS -->
-    <div class="overlay" id="ov-moversPanel" onclick="if (event.target === this) closeAll();">
-      <div class="panel" id="moversPanel" style="width: 460px">
-        <h3>📈 Top Movers (24h)</h3>
-        <p style="font-size: 11px; color: var(--dim); margin-bottom: 12px">
-          Auto-pulled from all Binance <strong>USDⓈ-M perpetual futures</strong> (stablecoins/quarterlies filtered). Star a symbol to keep tracking it across refreshes.
-        </p>
-        <div style="display: flex; gap: 6px; margin-bottom: 12px">
-          <button class="btn btn-green" style="flex: 1; justify-content: center" onclick="refreshMovers()">↻ Refresh</button>
-          <button class="btn btn-accent" style="flex: 1; justify-content: center" onclick="addTopMoversToTracker()">+ Track Top 20</button>
-        </div>
-        <div id="moversResults">
-          <div style="font-size: 12px; color: var(--dim); text-align: center; padding: 16px 0">Loading market data…</div>
-        </div>
-        <div class="panel-footer"><button class="btn btn-red" onclick="closeAll()">Close</button></div>
+    <div class="content">
+      <div class="progress-bar" id="progressBar"></div>
+      <div class="chip-bar" id="chipBar">
+        <button class="chip" id="chip-volsurge" onclick="toggleChip('volsurge')" title="Vol Δ ≥150% • 24h ≥+5% • Vol ≥$5M">Vol Surge ↑</button>
+        <button class="chip" id="chip-dipvol" onclick="toggleChip('dipvol')" title="Vol Δ ≥200% • 24h ≤−5% • Vol ≥$5M">Dip + Vol Spike</button>
+        <button class="chip" id="chip-abovehigh" onclick="toggleChip('abovehigh')" title="Price > Avg High • Vol Δ ≥50%">Above Avg High</button>
+        <button class="chip" id="chip-belowlow" onclick="toggleChip('belowlow')" title="Price < Avg Low • 7d <0 • Vol ≥$2M">Below Avg Low</button>
+        <button class="chip" id="chip-trend" onclick="toggleChip('trend')" title="24h >0 • 7d ≥+15% • vsAvg >0 • Vol ≥$10M">Trend + Liquidity</button>
+        <button class="chip" id="chip-freshlong" onclick="toggleChip('freshlong')" title="Vol Δ ≥100% • OI Δ ≥+5% • 24h ≥+3%">Vol ↑ + OI ↑</button>
+        <button class="chip" id="chip-squeeze" onclick="toggleChip('squeeze')" title="Vol Δ ≥150% • |Funding| ≥0.03%">Extreme Funding</button>
+        <button class="chip chip-clear" onclick="clearChips()">✕ Clear All</button>
+        <span class="chip-badge hidden" id="chipBadge">0 matches</span>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead id="thead">
+            <tr>
+              <th onclick="sortBy(0)" data-label="Coin">Coin</th>
+              <th onclick="sortBy(1)" data-label="vs Avg">vs Avg</th>
+              <th onclick="sortBy(2)" data-label="Vol Δ">Vol Δ</th>
+              <th onclick="sortBy(3)" data-label="24h %">24h %</th>
+              <th onclick="sortBy(4)" data-label="7d %">7d %</th>
+              <th onclick="sortBy(5)" data-label="30d %">30d %</th>
+              <th onclick="sortBy(6)" data-label="Price">Price</th>
+              <th onclick="sortBy(7)" data-label="Avg Price">Avg Price</th>
+              <th onclick="sortBy(8)" data-label="Avg High">Avg High</th>
+              <th onclick="sortBy(9)" data-label="Avg Low">Avg Low</th>
+              <th onclick="sortBy(10)" data-label="24h Vol">24h Vol</th>
+              <th onclick="sortBy(11)" data-label="OI">OI</th>
+              <th onclick="sortBy(12)" data-label="OI Δ">OI Δ</th>
+              <th onclick="sortBy(13)" data-label="Funding">Funding</th>
+              <th data-label="Profit">Profit</th>
+            </tr>
+          </thead>
+          <tbody id="tbody">
+            <tr class="loading-row"><td colspan="15">Loading…</td></tr>
+          </tbody>
+        </table>
       </div>
     </div>
+  </div>
 
-    <!-- MANAGE -->
-    <div class="overlay" id="ov-managePanel" onclick="if (event.target === this) closeAll();">
-      <div class="panel" id="managePanel">
-        <h3>Manage Coins</h3>
-        <div class="panel-section">Add single coin</div>
-        <input type="text" id="newSymbol" placeholder="e.g. BTCUSDT" style="text-transform: uppercase" onkeydown="if (event.key === 'Enter') addCoin();" />
-        <button class="btn btn-green" style="width: 100%; justify-content: center" onclick="addCoin()">+ Add Coin</button>
-        <div class="sep"></div>
-        <div class="panel-section">Auto-load</div>
-        <button class="btn btn-accent" style="width: 100%; justify-content: center; margin-bottom: 6px" onclick="loadTopMovers()">📈 Load Top 50 Movers</button>
-        <button class="btn" style="width: 100%; justify-content: center" onclick="loadAllCrypto()">🌐 Load All USDT-M Perps</button>
-        <div class="sep"></div>
-        <div class="panel-section">Strategy packs</div>
-        <select id="strategyPick">
-          <option value="">— Pick a pack —</option>
-          <option value="largecap">Large Cap</option>
-          <option value="defi">DeFi</option>
-          <option value="l2">Layer 2</option>
-          <option value="ai">AI & Data</option>
-          <option value="gaming">Gaming & Metaverse</option>
-          <option value="meme">Meme Coins</option>
-          <option value="privacy">Privacy</option>
-          <option value="infra">Infrastructure</option>
-        </select>
-        <button class="btn btn-accent" style="width: 100%; justify-content: center; margin-bottom: 8px" onclick="addStrategy()">+ Add Pack</button>
-        <div class="sep"></div>
-        <div class="panel-section">Bulk add</div>
-        <textarea id="bulkSymbols" rows="3" placeholder="One per line or comma-separated"></textarea>
-        <button class="btn btn-accent" style="width: 100%; justify-content: center" onclick="bulkAdd()">+ Add All</button>
-        <div class="sep"></div>
-        <div class="panel-section">Your coins (<span id="coinCount">0</span>)</div>
-        <div class="coin-list" id="coinList"></div>
-        <div class="panel-footer"><button class="btn btn-red" onclick="closeAll()">Close</button></div>
+  <!-- TOAST ALERTS -->
+  <div id="toastStack"></div>
+
+  <!-- TOP MOVERS -->
+  <div class="overlay" id="ov-moversPanel" onclick="if (event.target === this) closeAll();">
+    <div class="panel" id="moversPanel" style="width: 460px">
+      <h3>📈 Top Movers (24h)</h3>
+      <p style="font-size: 11px; color: var(--dim); margin-bottom: 12px">
+        Auto-pulled from all Binance <strong>USDⓈ-M perpetual futures</strong>. Star a symbol to promote it to the 1-minute Hot Watch stream.
+      </p>
+      <div style="display: flex; gap: 6px; margin-bottom: 12px">
+        <button class="btn btn-green" style="flex: 1; justify-content: center" onclick="refreshMovers()">↻ Refresh</button>
+        <button class="btn btn-accent" style="flex: 1; justify-content: center" onclick="addTopMoversToTracker()">+ Track Top 20</button>
+      </div>
+      <div id="moversResults">
+        <div style="font-size: 12px; color: var(--dim); text-align: center; padding: 16px 0">Loading market data…</div>
+      </div>
+      <div class="panel-footer">
+        <button class="btn btn-red" onclick="closeAll()">Close</button>
       </div>
     </div>
+  </div>
 
-    <!-- ALERTS -->
-    <div class="overlay" id="ov-alertPanel" onclick="if (event.target === this) closeAll();">
-      <div class="panel" id="alertPanel">
-        <h3>Price Alerts</h3>
-        <div class="panel-section">New alert</div>
-        <input type="text" id="alertSym" placeholder="Symbol (e.g. BTC)" style="text-transform: uppercase" />
-        <select id="alertCond">
-          <option value="above">Price rises above</option>
-          <option value="below">Price drops below</option>
-          <option value="vsavg_above">% vs Avg rises above</option>
-          <option value="vsavg_below">% vs Avg drops below</option>
-        </select>
-        <input type="number" id="alertVal" placeholder="Value (e.g. 50000)" step="any" />
-        <button class="btn btn-accent" style="width: 100%; justify-content: center" onclick="addAlert()">+ Add Alert</button>
-        <div class="sep"></div>
-        <div class="panel-section">Active alerts</div>
-        <div id="alertList">
-          <div style="font-size: 12px; color: var(--dim); padding: 8px 0">No alerts set.</div>
-        </div>
-        <div class="panel-footer"><button class="btn btn-red" onclick="closeAll()">Close</button></div>
+  <!-- MANAGE -->
+  <div class="overlay" id="ov-managePanel" onclick="if (event.target === this) closeAll();">
+    <div class="panel" id="managePanel">
+      <h3>Manage Coins</h3>
+      <div class="panel-section">Add single coin</div>
+      <input type="text" id="newSymbol" placeholder="e.g. BTCUSDT" style="text-transform: uppercase" onkeydown="if (event.key === 'Enter') addCoin();" />
+      <button class="btn btn-green" style="width: 100%; justify-content: center" onclick="addCoin()">+ Add Coin</button>
+      <div class="sep"></div>
+      <div class="panel-section">Auto-load</div>
+      <button class="btn btn-accent" style="width: 100%; justify-content: center; margin-bottom: 6px" onclick="loadTopMovers()">📈 Load Top 50 Movers</button>
+      <button class="btn" style="width: 100%; justify-content: center" onclick="loadAllCrypto()">🌐 Load All USDT-M Perps</button>
+      <div class="sep"></div>
+      <div class="panel-section">Strategy packs</div>
+      <select id="strategyPick">
+        <option value="">— Pick a pack —</option>
+        <option value="largecap">Large Cap</option>
+        <option value="defi">DeFi</option>
+        <option value="l2">Layer 2</option>
+        <option value="ai">AI & Data</option>
+        <option value="gaming">Gaming & Metaverse</option>
+        <option value="meme">Meme Coins</option>
+      </select>
+      <button class="btn btn-accent" style="width: 100%; justify-content: center; margin-bottom: 8px" onclick="addStrategy()">+ Add Pack</button>
+      <div class="sep"></div>
+      <div class="panel-section">Bulk add</div>
+      <textarea id="bulkSymbols" rows="3" placeholder="One per line or comma-separated"></textarea>
+      <button class="btn btn-accent" style="width: 100%; justify-content: center" onclick="bulkAdd()">+ Add All</button>
+      <div class="sep"></div>
+      <div class="panel-section">Your coins (<span id="coinCount">0</span>)</div>
+      <div class="coin-list" id="coinList"></div>
+      <div class="panel-footer">
+        <button class="btn btn-red" onclick="closeAll()">Close</button>
       </div>
     </div>
+  </div>
 
-    <!-- SCANNER -->
-    <div class="overlay" id="ov-scannerPanel" onclick="if (event.target === this) closeAll();">
-      <div class="panel" id="scannerPanel" style="width: 420px">
-        <h3>🔍 Opportunity Scan</h3>
-        <p style="font-size: 11px; color: var(--dim); margin-bottom: 12px">
-          Runs <strong>all four strategies</strong> simultaneously — Safe/Good Long, Safe/Risky Short. Each coin gets the strongest matching tag.
-        </p>
-        <button class="btn btn-green" style="width: 100%; justify-content: center; margin-bottom: 12px" onclick="runScanner()">Run Scan</button>
-        <div id="scanResults">
-          <div style="font-size: 12px; color: var(--dim); text-align: center; padding: 16px 0">Hit Run Scan to find opportunities.</div>
-        </div>
-        <div class="panel-footer"><button class="btn btn-red" onclick="closeAll()">Close</button></div>
+  <!-- ALERTS -->
+  <div class="overlay" id="ov-alertPanel" onclick="if (event.target === this) closeAll();">
+    <div class="panel" id="alertPanel">
+      <h3>Price & Setup Alerts</h3>
+      <div class="panel-section">New manual alert (checked live via WebSocket)</div>
+      <input type="text" id="alertSym" placeholder="Symbol (e.g. BTC)" style="text-transform: uppercase" />
+      <select id="alertCond">
+        <option value="above">Price rises above</option>
+        <option value="below">Price drops below</option>
+        <option value="vsavg_above">% vs Avg rises above</option>
+        <option value="vsavg_below">% vs Avg drops below</option>
+      </select>
+      <input type="number" id="alertVal" placeholder="Value (e.g. 50000)" step="any" />
+      <label class="col-toggle" style="margin-bottom: 8px">
+        <input type="checkbox" id="alertRepeat" /> Repeat alert (15m cooldown)
+      </label>
+      <button class="btn btn-accent" style="width: 100%; justify-content: center" onclick="addAlert()">+ Add Alert</button>
+      <div class="sep"></div>
+      <div class="panel-section">Active alerts</div>
+      <div id="alertList">
+        <div style="font-size: 12px; color: var(--dim); padding: 8px 0">No alerts set.</div>
+      </div>
+      <div class="panel-footer">
+        <button class="btn btn-red" onclick="closeAll()">Close</button>
       </div>
     </div>
+  </div>
 
-    <!-- COLUMNS -->
-    <div class="overlay" id="ov-colPanel" onclick="if (event.target === this) closeAll();">
-      <div class="panel" id="colPanel">
-        <h3>Toggle Columns</h3>
-        <div id="colToggles"></div>
-        <div class="panel-footer"><button class="btn btn-red" onclick="closeAll()">Done</button></div>
+  <!-- SCANNER -->
+  <div class="overlay" id="ov-scannerPanel" onclick="if (event.target === this) closeAll();">
+    <div class="panel" id="scannerPanel" style="width: 450px">
+      <h3>🔍 Opportunity Scan</h3>
+      <p style="font-size: 11px; color: var(--dim); margin-bottom: 10px">
+        Runs <strong>7 setup archetypes</strong> (Dip Reversal, Panic Reversal, Momentum Long, Breakout Long, Overextended Fade, Squeeze Watch, Weakness Short) with liquidity tier gating. Also runs automatically in the background every 1m on Hot symbols and every 15m across all symbols.
+      </p>
+      <div style="display: flex; gap: 6px; margin-bottom: 12px">
+        <button class="btn btn-green" style="flex: 2; justify-content: center" onclick="runScanner(true)">Run Scan Now</button>
+        <button class="btn" style="flex: 1; justify-content: center" onclick="testTradeAlert()">🔔 Test Alert</button>
+      </div>
+      <div id="scanResults">
+        <div style="font-size: 12px; color: var(--dim); text-align: center; padding: 16px 0">Hit Run Scan Now or wait for background auto-scan.</div>
+      </div>
+      <div class="panel-footer">
+        <button class="btn btn-red" onclick="closeAll()">Close</button>
       </div>
     </div>
+  </div>
 
-    <!-- SETTINGS -->
-    <div class="overlay" id="ov-settingsPanel" onclick="if (event.target === this) closeAll();">
-      <div class="panel" id="settingsPanel">
-        <h3>Settings</h3>
-        <div class="panel-section">Auto-refresh</div>
-        <div class="toggle-row">
-          <span>Enable auto-refresh</span>
-          <div class="toggle-switch" id="toggleAutoRefresh" onclick="toggleAutoRefresh()"></div>
-        </div>
-        <label style="margin-top: 6px">Refresh interval (minutes)</label>
-        <input type="number" id="setRefreshMin" value="60" min="1" />
-        <label>Watchlist refresh (minutes) <span style="font-weight: 400; text-transform: none; letter-spacing: 0">— more frequent for favorites</span></label>
-        <input type="number" id="setWatchRefreshMin" value="15" min="1" />
-        <div class="sep"></div>
-        <div class="panel-section">Data</div>
-        <label>Average period (days)</label>
-        <input type="number" id="setAvgDays" value="35" min="1" />
-        <div class="sep"></div>
-        <div class="panel-section">Notifications</div>
-        <div class="toggle-row">
-          <span>Browser notifications</span>
-          <div class="toggle-switch" id="toggleNotif" onclick="toggleNotif()"></div>
-        </div>
-        <div id="notifStatus" style="font-size: 10px; color: var(--dim); margin-top: 4px"></div>
-        <div class="sep"></div>
-        <div class="panel-section">Backup</div>
-        <button class="btn btn-accent" style="width: 100%; justify-content: center; margin-bottom: 6px" onclick="exportData()">Export backup</button>
-        <input type="file" id="importFile" style="display: none" onchange="importData(this)" />
-        <button class="btn" style="width: 100%; justify-content: center" onclick="document.getElementById('importFile').click()">Import backup</button>
-        <div class="panel-footer" style="margin-top: 14px">
-          <button class="btn btn-green" onclick="saveSettings()">Save</button>
-          <button class="btn btn-red" onclick="closeAll()">Cancel</button>
-        </div>
+  <!-- COLUMNS -->
+  <div class="overlay" id="ov-colPanel" onclick="if (event.target === this) closeAll();">
+    <div class="panel" id="colPanel">
+      <h3>Toggle Columns</h3>
+      <div id="colToggles"></div>
+      <div class="panel-footer">
+        <button class="btn btn-red" onclick="closeAll()">Done</button>
       </div>
     </div>
+  </div>
 
-    <script>
-      const { DateTime } = luxon;
+  <!-- SETTINGS -->
+  <div class="overlay" id="ov-settingsPanel" onclick="if (event.target === this) closeAll();">
+    <div class="panel" id="settingsPanel">
+      <h3>Settings</h3>
+      <div class="panel-section">Tiered Refresh & Background Engine</div>
+      <div class="toggle-row">
+        <span>Enable tiered auto-refresh</span>
+        <div class="toggle-switch" id="toggleAutoRefresh" onclick="toggleAutoRefresh()"></div>
+      </div>
+      <div class="toggle-row">
+        <span>Background auto-scanner</span>
+        <div class="toggle-switch" id="toggleAutoScan" onclick="toggleAutoScan()"></div>
+      </div>
+      <label style="margin-top: 6px">Full universe refresh (minutes)</label>
+      <input type="number" id="setRefreshMin" value="15" min="1" />
+      <label>Hot &amp; Watchlist micro-refresh (minutes)</label>
+      <input type="number" id="setWatchRefreshMin" value="1" min="1" />
 
-      // === Binance USDⓈ-M Futures endpoints ===
-      const FAPI = "https://fapi.binance.com";
-      const FAPI_TICKER = FAPI + "/fapi/v1/ticker/24hr";
-      const FAPI_KLINES = FAPI + "/fapi/v1/klines";
-      const FAPI_PREMIUM_INDEX = FAPI + "/fapi/v1/premiumIndex";
-      const FAPI_OI_HIST = FAPI + "/futures/data/openInterestHist"; // correct path
-      const FAPI_OI_CUR = FAPI + "/fapi/v1/openInterest";
-      const FUTURES_TRADE_URL = (sym) => `https://www.binance.com/en/futures/${sym}`;
+      <div class="sep"></div>
+      <div class="panel-section">Data</div>
+      <label>Average period (days)</label>
+      <input type="number" id="setAvgDays" value="35" min="1" />
 
-      // CORS proxy used only when direct requests fail
-      const VIA_PROXY = (url) =>
-        `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`;
+      <div class="sep"></div>
+      <div class="panel-section">Alerts &amp; Sound</div>
+      <div class="toggle-row">
+        <span>Browser desktop notifications</span>
+        <div class="toggle-switch" id="toggleNotif" onclick="toggleNotif()"></div>
+      </div>
+      <div class="toggle-row">
+        <span>Web Audio alert chime</span>
+        <div class="toggle-switch" id="toggleSound" onclick="toggleSound()"></div>
+      </div>
+      <div id="notifStatus" style="font-size: 10px; color: var(--dim); margin-top: 4px"></div>
 
-      const CACHE_KEY = "tracker_futures_v2";
-      let coinData = {}, positions = {}, myCoins = [], favorites = [];
-      let priceAlerts = [];
-      let notifEnabled = false;
-      let autoRefreshEnabled = true;
-      let sortCol = 3, sortAsc = false, showFavOnly = false;
-      let visibleCols = {
-        changes: true, volchange: true, "24h": true, "7d": true, "30d": true,
-        price: true, avg: true, high: true, low: true, volume: true,
-        oi: true, oidelta: true, funding: true, profit: true,
-      };
-      let settings = { avgDays: 35, refreshMin: 60, watchRefreshMin: 15 };
-      let mainTimer = null, watchTimer = null;
-      let openSym = null;
-      let lastScanHits = [];
-      let activeChips = new Set();
+      <div class="sep"></div>
+      <div class="panel-section">Backup</div>
+      <button class="btn btn-accent" style="width: 100%; justify-content: center; margin-bottom: 6px" onclick="exportData()">Export backup</button>
+      <input type="file" id="importFile" style="display: none" onchange="importData(this)" />
+      <button class="btn" style="width: 100%; justify-content: center" onclick="document.getElementById('importFile').click()">Import backup</button>
 
-      let allTickers = {};
-      let allTickersTime = 0;
+      <div class="panel-footer" style="margin-top: 14px">
+        <button class="btn btn-green" onclick="saveSettings()">Save</button>
+        <button class="btn btn-red" onclick="closeAll()">Cancel</button>
+      </div>
+    </div>
+  </div>
 
-      const STABLE_BASES = new Set([
-        "USDC","BUSD","TUSD","USDP","DAI","FDUSD","USDD","PYUSD",
-        "EUR","GBP","TRY","BRL","AUD","BIDR","IDRT","RUB","UAH",
-        "NGN","ZAR","PLN","RON","ARS","JPY","AEUR",
-      ]);
-      const LEVERAGED_RE = /(UP|DOWN|BULL|BEAR)$/;
+  <script>
+    const { DateTime } = luxon;
 
-      function isCryptoSymbol(sym) {
-        if (!sym || !sym.endsWith("USDT")) return false;
-        if (sym.includes("_")) return false;
-        const base = sym.slice(0, -4);
-        if (!base) return false;
-        if (STABLE_BASES.has(base)) return false;
-        if (LEVERAGED_RE.test(base)) return false;
-        return true;
+    // === Binance USDⓈ-M Futures endpoints ===
+    const FAPI = "https://fapi.binance.com";
+    const FAPI_TICKER = FAPI + "/fapi/v1/ticker/24hr";
+    const FAPI_KLINES = FAPI + "/fapi/v1/klines";
+    const FAPI_PREMIUM_INDEX = FAPI + "/fapi/v1/premiumIndex";
+    const FAPI_OI_HIST = FAPI + "/futures/data/openInterestHist";
+    const FAPI_OI_CUR = FAPI + "/fapi/v1/openInterest";
+    const FAPI_WS_STREAM = "wss://fstream.binance.com/ws/!miniTicker@arr";
+    const FUTURES_TRADE_URL = (sym) => `https://www.binance.com/en/futures/${sym}`;
+    const VIA_PROXY = (url) => `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`;
+
+    const CACHE_KEY = "tracker_futures_v3";
+    const ALERT_COOLDOWN_MS = 20 * 60 * 1000; // 20-minute per-symbol/archetype cooldown
+    const MAX_HOT_SYMBOLS = 15;
+
+    let coinData = {};
+    let positions = {};
+    let myCoins = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "SUIUSDT", "DOGEUSDT", "XRPUSDT", "PEPEUSDT", "AVAXUSDT"];
+    let favorites = ["BTCUSDT", "ETHUSDT", "SOLUSDT"];
+    let priceAlerts = [];
+    let notifEnabled = false;
+    let soundEnabled = true;
+    let autoRefreshEnabled = true;
+    let autoScanEnabled = true;
+
+    let sortCol = 3;
+    let sortAsc = false;
+    let showFavOnly = false;
+    let visibleCols = {
+      changes: true, volchange: true, "24h": true, "7d": true, "30d": true,
+      price: true, avg: true, high: true, low: true, volume: true,
+      oi: true, oidelta: true, funding: true, profit: true,
+    };
+    let settings = { avgDays: 35, refreshMin: 15, watchRefreshMin: 1 };
+
+    let mainTimer = null;
+    let hotTimer = null;
+    let openSym = null;
+    let lastScanHits = [];
+    let alertCooldownMap = {}; // sym -> { archetype, ts, score }
+    let hotSymbols = new Set();
+    let activeChips = new Set();
+    let allTickers = {};
+    let allTickersTime = 0;
+
+    // Live WebSocket & Web Audio state
+    let wsConn = null;
+    let wsConnected = false;
+    let wsReconnectDelay = 1500;
+    let audioCtx = null;
+
+    const STRATEGY_PACKS = {
+      largecap: ["BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT", "ADAUSDT", "AVAXUSDT", "LINKUSDT"],
+      defi: ["UNIUSDT", "AAVEUSDT", "MKRUSDT", "LDOUSDT", "CRVUSDT", "PENDLEUSDT", "JUPUSDT"],
+      l2: ["ARBUSDT", "OPUSDT", "STRKUSDT", "ZKUSDT", "IMXUSDT", "MANTAUSDT"],
+      ai: ["RENDERUSDT", "FETUSDT", "TAOUSDT", "WLDUSDT", "ARKMUSDT", "NEARUSDT"],
+      gaming: ["GALAUSDT", "AXSUSDT", "SANDUSDT", "MANAUSDT", "PIXELUSDT", "BEAMXUSDT"],
+      meme: ["DOGEUSDT", "1000PEPEUSDT", "WIFUSDT", "1000BONKUSDT", "1000FLOKIUSDT", "POPCATUSDT"],
+    };
+
+    const STABLE_BASES = new Set([
+      "USDC","BUSD","TUSD","USDP","DAI","FDUSD","USDD","PYUSD",
+      "EUR","GBP","TRY","BRL","AUD","BIDR","IDRT","RUB","UAH",
+      "NGN","ZAR","PLN","RON","ARS","JPY","AEUR",
+    ]);
+    const LEVERAGED_RE = /(UP|DOWN|BULL|BEAR)$/;
+
+    function isCryptoSymbol(sym) {
+      if (!sym || !sym.endsWith("USDT") || sym.includes("_")) return false;
+      const base = sym.slice(0, -4);
+      if (!base || STABLE_BASES.has(base) || LEVERAGED_RE.test(base)) return false;
+      return true;
+    }
+
+    function allNum(...vals) {
+      return vals.every((v) => typeof v === "number" && isFinite(v));
+    }
+
+    const STRATEGY_FILTERS = {
+      volsurge: { label: "Vol Surge ↑", test: (c) => allNum(c.volChange, c.change24h, c.volume24h) && c.volChange >= 150 && c.change24h >= 5 && c.volume24h >= 5e6 },
+      dipvol: { label: "Dip + Vol Spike", test: (c) => allNum(c.volChange, c.change24h, c.volume24h) && c.volChange >= 200 && c.change24h <= -5 && c.volume24h >= 5e6 },
+      abovehigh: { label: "Above Avg High", test: (c) => allNum(c.price, c.avgHigh, c.volChange) && c.price > c.avgHigh && c.volChange >= 50 },
+      belowlow: { label: "Below Avg Low", test: (c) => allNum(c.price, c.avgLow, c.change7d, c.volume24h) && c.price < c.avgLow && c.change7d < 0 && c.volume24h >= 2e6 },
+      trend: { label: "Trend + Liquidity", test: (c) => allNum(c.change24h, c.change7d, c.vsAvg, c.volume24h) && c.change24h > 0 && c.change7d >= 15 && c.vsAvg > 0 && c.volume24h >= 1e7 },
+      freshlong: { label: "Vol ↑ + OI ↑", test: (c) => allNum(c.volChange, c.oiDelta, c.change24h) && c.volChange >= 100 && c.oiDelta >= 5 && c.change24h >= 3 },
+      squeeze: { label: "Extreme Funding", test: (c) => allNum(c.volChange, c.fundingRate) && c.volChange >= 150 && Math.abs(c.fundingRate) >= 0.0003 },
+    };
+
+    const SCAN_ARCHETYPES = [
+      {
+        name: "DIP REVERSAL", tag: "LONG", color: "#26a641", minTier: "MODERATE",
+        test: (c) => allNum(c.change24h, c.volChange, c.vsAvg) && c.change24h <= -4 && c.change24h >= -20 && c.volChange >= 100 && c.vsAvg <= -8,
+        score: (c) => Math.abs(c.change24h) * 0.4 + (c.volChange / 100) * 0.3 + Math.abs(c.vsAvg) * 0.3,
+      },
+      {
+        name: "PANIC REVERSAL", tag: "LONG", color: "#e3b341", minTier: "LIQUID",
+        test: (c) => allNum(c.change24h, c.volChange) && c.change24h <= -25 && c.volChange >= 300,
+        score: (c) => Math.abs(c.change24h) * 0.5 + (c.volChange / 100) * 0.5,
+      },
+      {
+        name: "MOMENTUM LONG", tag: "LONG", color: "#26a641", minTier: "LIQUID",
+        test: (c) => allNum(c.change24h, c.volChange, c.oiDelta) && c.change24h >= 3 && c.volChange >= 80 && c.oiDelta >= 5 && (c.fundingRate == null || c.fundingRate < 0.0005),
+        score: (c) => c.change24h * 0.4 + (c.volChange / 100) * 0.3 + c.oiDelta * 0.3,
+      },
+      {
+        name: "BREAKOUT LONG", tag: "LONG", color: "#26a641", minTier: "LIQUID",
+        test: (c) => allNum(c.price, c.avgHigh, c.volChange, c.change24h) && c.price > c.avgHigh && c.change24h > 0 && c.volChange >= 50,
+        score: (c) => (c.volChange / 100) * 0.4 + c.change24h * 0.3 + 10,
+      },
+      {
+        name: "OVEREXTENDED FADE", tag: "SHORT", color: "#da3633", minTier: "LIQUID",
+        test: (c) => allNum(c.change24h, c.vsAvg, c.volChange) && c.change24h >= 8 && c.vsAvg >= 10 && c.volChange >= 100,
+        score: (c) => c.change24h * 0.4 + Math.abs(c.vsAvg) * 0.3 + (c.volChange / 100) * 0.3,
+      },
+      {
+        name: "SQUEEZE WATCH", tag: "SHORT", color: "#e3b341", minTier: "MODERATE",
+        test: (c) => allNum(c.fundingRate, c.change24h, c.oiDelta) && c.fundingRate >= 0.0003 && c.change24h > 0 && c.oiDelta > 10,
+        score: (c) => c.fundingRate * 10000 * 0.5 + c.oiDelta * 0.3 + c.change24h * 0.2,
+      },
+      {
+        name: "WEAKNESS SHORT", tag: "SHORT", color: "#da3633", minTier: "MODERATE",
+        test: (c) => allNum(c.change24h, c.vsAvg, c.oiDelta) && c.change24h <= -3 && c.vsAvg <= -5 && c.oiDelta < 0,
+        score: (c) => Math.abs(c.change24h) * 0.4 + Math.abs(c.vsAvg) * 0.3 + Math.abs(c.oiDelta) * 0.3,
+      },
+    ];
+
+    const RISK_TIERS = {
+      LIQUID:   { label: "LIQUID",   color: "#26a641", rank: 3 },
+      MODERATE: { label: "MODERATE", color: "#e3b341", rank: 2 },
+      THIN:     { label: "THIN",     color: "#da3633", rank: 1 },
+    };
+
+    function getRiskTier(c) {
+      const oi = c.openInterest || 0;
+      const vol = c.volume24h || 0;
+      if (oi >= 10e6 && vol >= 25e6) return "LIQUID";
+      if (oi >= 5e6  && vol >= 10e6) return "MODERATE";
+      return "THIN";
+    }
+
+    function meetsMinTier(c, minTier) {
+      return RISK_TIERS[getRiskTier(c)].rank >= RISK_TIERS[minTier].rank;
+    }
+
+    const COL_LABELS = {
+      changes: "vs Avg", volchange: "Vol Δ", "24h": "24h %", "7d": "7d %", "30d": "30d %",
+      price: "Price", avg: "Avg Price", high: "Avg High", low: "Avg Low",
+      volume: "24h Vol", oi: "Open Interest", oidelta: "OI Δ %", funding: "Funding Rate", profit: "Profit",
+    };
+    const COL_MAP = {
+      changes: 1, volchange: 2, "24h": 3, "7d": 4, "30d": 5, price: 6,
+      avg: 7, high: 8, low: 9, volume: 10, oi: 11, oidelta: 12, funding: 13,
+    };
+    const COL_KEYS = [
+      "sym", "vsAvg", "volChange", "change24h", "change7d", "change30d",
+      "price", "avgPrice", "avgHigh", "avgLow", "volume24h", "openInterest", "oiDelta", "fundingRate",
+    ];
+    const TOTAL_COLS = 15;
+
+    /* === WEB AUDIO CHIME === */
+    function unlockAudio() {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) audioCtx = new Ctx();
       }
-
-      function num(v) { return typeof v === "number" && isFinite(v) ? v : null; }
-      function allNum(...vals) { return vals.every((v) => typeof v === "number" && isFinite(v)); }
-
-      const STRATEGY_FILTERS = {
-        volsurge: {
-          label: "Vol Surge ↑",
-          test: (c) => allNum(c.volChange, c.change24h, c.volume24h) &&
-            c.volChange >= 150 && c.change24h >= 5 && c.volume24h >= 5e6,
-        },
-        dipvol: {
-          label: "Dip + Vol Spike",
-          test: (c) => allNum(c.volChange, c.change24h, c.volume24h) &&
-            c.volChange >= 200 && c.change24h <= -5 && c.volume24h >= 5e6,
-        },
-        abovehigh: {
-          label: "Above Avg High",
-          test: (c) => allNum(c.price, c.avgHigh, c.volChange) &&
-            c.price > c.avgHigh && c.volChange >= 50,
-        },
-        belowlow: {
-          label: "Below Avg Low",
-          test: (c) => allNum(c.price, c.avgLow, c.change7d, c.volume24h) &&
-            c.price < c.avgLow && c.change7d < 0 && c.volume24h >= 2e6,
-        },
-        trend: {
-          label: "Trend + Liquidity",
-          test: (c) => allNum(c.change24h, c.change7d, c.vsAvg, c.volume24h) &&
-            c.change24h > 0 && c.change7d >= 15 && c.vsAvg > 0 && c.volume24h >= 1e7,
-        },
-        freshlong: {
-          label: "Vol ↑ + OI ↑",
-          test: (c) => allNum(c.volChange, c.oiDelta, c.change24h) &&
-            c.volChange >= 100 && c.oiDelta >= 5 && c.change24h >= 3,
-        },
-        squeeze: {
-          label: "Extreme Funding",
-          test: (c) => allNum(c.volChange, c.fundingRate) &&
-            c.volChange >= 150 && Math.abs(c.fundingRate) >= 0.0003,
-        },
-      };
-
-      const SCAN_STRATEGIES = [
-        { name: "SAFE LONG", tag: "LONG", drop: -5, vol: 50, vsAvg: -10, color: "#26a641" },
-        { name: "GOOD LONG", tag: "LONG", drop: -3, vol: 80, vsAvg: -5, color: "#26a641" },
-        { name: "SAFE SHORT", tag: "SHORT", drop: 5, vol: 80, vsAvg: 10, color: "#da3633" },
-        { name: "RISKY SHORT", tag: "SHORT", drop: 10, vol: 100, vsAvg: 15, color: "#e3b341" },
-      ];
-
-      const COL_LABELS = {
-        changes: "vs Avg", volchange: "Vol Δ", "24h": "24h %", "7d": "7d %",
-        "30d": "30d %", price: "Price", avg: "Avg Price", high: "Avg High",
-        low: "Avg Low", volume: "24h Vol", oi: "Open Interest",
-        oidelta: "OI Δ %", funding: "Funding Rate", profit: "Profit",
-      };
-      const COL_MAP = {
-        changes: 1, volchange: 2, "24h": 3, "7d": 4, "30d": 5, price: 6,
-        avg: 7, high: 8, low: 9, volume: 10, oi: 11, oidelta: 12, funding: 13,
-      };
-      const COL_KEYS = [
-        "sym", "vsAvg", "volChange", "change24h", "change7d", "change30d",
-        "price", "avgPrice", "avgHigh", "avgLow", "volume24h",
-        "openInterest", "oiDelta", "fundingRate",
-      ];
-      const TOTAL_COLS = 15;
-
-      function save() {
-        localStorage.setItem(CACHE_KEY, JSON.stringify({
-          coinData, positions, myCoins, favorites, visibleCols, settings,
-          priceAlerts, notifEnabled, autoRefreshEnabled, lastScanHits,
-        }));
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
       }
+    }
+    window.addEventListener("pointerdown", unlockAudio, { once: true });
 
-      function load() {
-        const s = localStorage.getItem(CACHE_KEY);
-        if (s) {
-          const t = JSON.parse(s);
-          coinData = t.coinData || {};
-          positions = t.positions || {};
-          myCoins = t.myCoins || [];
-          favorites = (t.favorites || []).filter((x) => x.endsWith("USDT"));
-          visibleCols = { ...visibleCols, ...(t.visibleCols || {}) };
-          settings = { ...settings, ...(t.settings || {}) };
-          priceAlerts = t.priceAlerts || [];
-          notifEnabled = t.notifEnabled || false;
-          autoRefreshEnabled = t.autoRefreshEnabled !== undefined ? t.autoRefreshEnabled : true;
-          lastScanHits = t.lastScanHits || [];
+    function playAlertChime(kind = "setup") {
+      if (!soundEnabled) return;
+      unlockAudio();
+      if (!audioCtx) return;
+
+      const now = audioCtx.currentTime;
+      const freqs = kind === "price" ? [880, 1174.66] : [587.33, 880, 1174.66];
+      freqs.forEach((f, idx) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(f, now + idx * 0.11);
+
+        gain.gain.setValueAtTime(0.0001, now + idx * 0.11);
+        gain.gain.exponentialRampToValueAtTime(0.14, now + idx * 0.11 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.11 + 0.28);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now + idx * 0.11);
+        osc.stop(now + idx * 0.11 + 0.30);
+      });
+    }
+
+    /* === CLICK-TO-OPEN NOTIFICATIONS & TOASTS === */
+    function focusAndOpenSymbol(fullSym) {
+      const shortSym = fullSym.replace("USDT", "");
+      closeAll();
+      openSym = shortSym;
+      render();
+      requestAnimationFrame(() => {
+        const row = document.querySelector(`tr.data-row[data-fullsym="${fullSym}"]`);
+        if (row) {
+          row.scrollIntoView({ behavior: "smooth", block: "center" });
+          row.classList.add("row-flash");
+          setTimeout(() => row.classList.remove("row-flash"), 900);
         }
-        applySettingsUI();
-        renderCoinList();
-        renderAlertList();
-        buildColToggles();
-        startTimers();
-        updateAlertDot();
-      }
+      });
+    }
 
-      function applySettingsUI() {
-        document.getElementById("setAvgDays").value = settings.avgDays;
-        document.getElementById("setRefreshMin").value = settings.refreshMin;
-        document.getElementById("setWatchRefreshMin").value = settings.watchRefreshMin;
-        updateToggleUI();
+    function showToast(fullSym, title, body, styleClass = "long") {
+      const stack = document.getElementById("toastStack");
+      const card = document.createElement("div");
+      card.className = `toast-card ${styleClass}`;
+      card.innerHTML = `<div style="font-weight:700;margin-bottom:3px">${title}</div><div style="opacity:0.85;font-size:11px">${body}</div>`;
+      card.onclick = () => {
+        focusAndOpenSymbol(fullSym);
+        card.remove();
+      };
+      stack.appendChild(card);
+      setTimeout(() => card.remove(), 14000);
+    }
+
+    async function emitTradeAlert({ fullSym, title, body, kind = "setup", styleClass = "long" }) {
+      playAlertChime(kind);
+      showToast(fullSym, title, body, styleClass);
+
+      if (!notifEnabled || !("Notification" in window)) return;
+      if (Notification.permission !== "granted") {
+        const perm = await Notification.requestPermission();
         updateNotifStatus();
+        if (perm !== "granted") return;
       }
 
-      function updateToggleUI() {
-        document.getElementById("toggleAutoRefresh").classList.toggle("active", autoRefreshEnabled);
-        document.getElementById("toggleNotif").classList.toggle("active", notifEnabled);
-      }
+      const n = new Notification(title, {
+        body,
+        tag: `ft-${kind}-${fullSym}`,
+        renotify: true,
+      });
+      n.onclick = (e) => {
+        e.preventDefault();
+        window.focus();
+        focusAndOpenSymbol(fullSym);
+        n.close();
+      };
+    }
 
-      function toggleAutoRefresh() {
-        autoRefreshEnabled = !autoRefreshEnabled;
-        updateToggleUI();
-        startTimers();
-        save();
-      }
+    function testTradeAlert() {
+      const sample = myCoins[0] || "BTCUSDT";
+      const c = coinData[sample];
+      emitTradeAlert({
+        fullSym: sample,
+        kind: "setup",
+        styleClass: "long",
+        title: `🟢 TEST TRIGGER: ${sample.replace("USDT", "")}`,
+        body: `Price: ${c ? fmtPrice(c.price) : "$—"} — Click this banner to focus & open row.`,
+      });
+    }
 
-      function toggleNotif() {
-        notifEnabled = !notifEnabled;
-        updateToggleUI();
-        if (notifEnabled && Notification.permission !== "granted") {
-          Notification.requestPermission().then(updateNotifStatus);
+    /* === PERSISTENCE & SETTINGS === */
+    function save() {
+      localStorage.setItem(CACHE_KEY, JSON.stringify({
+        coinData, positions, myCoins, favorites, visibleCols, settings,
+        priceAlerts, notifEnabled, soundEnabled, autoRefreshEnabled, autoScanEnabled,
+        lastScanHits, alertCooldownMap,
+      }));
+    }
+
+    function load() {
+      const s = localStorage.getItem(CACHE_KEY);
+      if (s) {
+        const t = JSON.parse(s);
+        coinData = t.coinData || {};
+        positions = t.positions || {};
+        if (Array.isArray(t.myCoins) && t.myCoins.length) myCoins = t.myCoins;
+        if (Array.isArray(t.favorites)) favorites = t.favorites.filter((x) => x.endsWith("USDT"));
+        visibleCols = { ...visibleCols, ...(t.visibleCols || {}) };
+        settings = { ...settings, ...(t.settings || {}) };
+        priceAlerts = t.priceAlerts || [];
+        notifEnabled = t.notifEnabled || false;
+        soundEnabled = t.soundEnabled !== undefined ? t.soundEnabled : true;
+        autoRefreshEnabled = t.autoRefreshEnabled !== undefined ? t.autoRefreshEnabled : true;
+        autoScanEnabled = t.autoScanEnabled !== undefined ? t.autoScanEnabled : true;
+        lastScanHits = t.lastScanHits || [];
+        alertCooldownMap = t.alertCooldownMap || {};
+      }
+      rebuildHotSymbols();
+      applySettingsUI();
+      renderCoinList();
+      renderAlertList();
+      buildColToggles();
+      updateAlertDot();
+      render();
+      connectFuturesWebSocket();
+      startTimers();
+      refreshData(null);
+    }
+
+    function applySettingsUI() {
+      document.getElementById("setAvgDays").value = settings.avgDays;
+      document.getElementById("setRefreshMin").value = settings.refreshMin;
+      document.getElementById("setWatchRefreshMin").value = settings.watchRefreshMin;
+      updateToggleUI();
+      updateNotifStatus();
+    }
+
+    function updateToggleUI() {
+      document.getElementById("toggleAutoRefresh").classList.toggle("active", autoRefreshEnabled);
+      document.getElementById("toggleAutoScan").classList.toggle("active", autoScanEnabled);
+      document.getElementById("toggleNotif").classList.toggle("active", notifEnabled);
+      document.getElementById("toggleSound").classList.toggle("active", soundEnabled);
+    }
+
+    function toggleAutoRefresh() {
+      autoRefreshEnabled = !autoRefreshEnabled;
+      updateToggleUI();
+      startTimers();
+      save();
+    }
+
+    function toggleAutoScan() {
+      autoScanEnabled = !autoScanEnabled;
+      updateToggleUI();
+      save();
+      if (autoScanEnabled) runScanner(false);
+    }
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      updateToggleUI();
+      if (soundEnabled) playAlertChime("price");
+      save();
+    }
+
+    function toggleNotif() {
+      notifEnabled = !notifEnabled;
+      updateToggleUI();
+      if (notifEnabled && "Notification" in window && Notification.permission !== "granted") {
+        Notification.requestPermission().then(updateNotifStatus);
+      }
+      updateNotifStatus();
+      save();
+    }
+
+    function updateNotifStatus() {
+      const el = document.getElementById("notifStatus");
+      if (!("Notification" in window)) {
+        el.textContent = "Browser does not support notifications.";
+        return;
+      }
+      const perm = Notification.permission;
+      el.textContent = perm === "granted"
+        ? "✓ Notifications allowed"
+        : perm === "denied"
+          ? "✗ Blocked — check browser site permissions"
+          : "Click toggle to request browser permission";
+    }
+
+    function fmtPrice(p) {
+      if (p === undefined || p === null || isNaN(p)) return "—";
+      if (p < 0.000001) return "$" + p.toExponential(4);
+      if (p < 0.01) return "$" + p.toFixed(8).replace(/\.?0+$/, "");
+      if (p < 1) return "$" + p.toFixed(6).replace(/\.?0+$/, "");
+      return "$" + p.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function fmtVol(v) {
+      if (!v) return "$0";
+      if (v >= 1e12) return "$" + (v / 1e12).toFixed(2) + "T";
+      if (v >= 1e9) return "$" + (v / 1e9).toFixed(2) + "B";
+      if (v >= 1e6) return "$" + (v / 1e6).toFixed(2) + "M";
+      if (v >= 1e3) return "$" + (v / 1e3).toFixed(0) + "K";
+      return "$" + v.toFixed(0);
+    }
+
+    function pctClass(n) { return n > 0 ? "pos" : n < 0 ? "neg" : "zero"; }
+    function pctStr(n, d = 2) {
+      if (n === undefined || n === null || isNaN(n)) return "—";
+      return (n >= 0 ? "+" : "") + n.toFixed(d) + "%";
+    }
+
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+    /* === BINANCE FUTURES LIVE WEBSOCKET (!miniTicker@arr) === */
+    function updateWsIndicator() {
+      const dot = document.getElementById("wsDot");
+      const lbl = document.getElementById("wsLabel");
+      if (dot) dot.classList.toggle("live", wsConnected);
+      if (lbl) lbl.textContent = wsConnected ? `Live WS · Hot:${hotSymbols.size}` : "Reconnecting WS…";
+    }
+
+    function patchRowInPlace(fullSym, c) {
+      const row = document.querySelector(`tr.data-row[data-fullsym="${fullSym}"]`);
+      if (!row) return;
+
+      const el24 = row.querySelector("[data-cell='24h']");
+      const elPx = row.querySelector("[data-cell='price']");
+      const elVol = row.querySelector("[data-cell='vol']");
+      const elVolChg = row.querySelector("[data-cell='volchg']");
+      const elVsAvg = row.querySelector("[data-cell='vsavg']");
+      const elPnl = row.querySelector("[data-cell='pnl']");
+
+      if (el24) {
+        el24.textContent = pctStr(c.change24h);
+        el24.className = pctClass(c.change24h);
+      }
+      if (elPx) elPx.textContent = fmtPrice(c.price);
+      if (elVol) elVol.textContent = fmtVol(c.volume24h);
+      if (elVolChg && c.volChange != null) {
+        elVolChg.textContent = pctStr(c.volChange, 0);
+        elVolChg.className = pctClass(c.volChange);
+      }
+      if (elVsAvg && c.vsAvg != null) {
+        elVsAvg.textContent = pctStr(c.vsAvg);
+        elVsAvg.className = pctClass(c.vsAvg);
+      }
+      if (elPnl) {
+        const pos = positions[c.sym];
+        if (pos) {
+          const pnl = calcPnL(pos, c.price);
+          elPnl.textContent = `${pnl >= 0 ? "+" : ""}$${pnl.toFixed(2)}`;
+          elPnl.className = pnl >= 0 ? "pos" : "neg";
         }
-        updateNotifStatus();
-        save();
       }
+    }
 
-      function updateNotifStatus() {
-        const el = document.getElementById("notifStatus");
-        if (!("Notification" in window)) {
-          el.textContent = "Browser does not support notifications.";
-          return;
+    function connectFuturesWebSocket() {
+      if (wsConn) {
+        try { wsConn.close(); } catch (_) {}
+      }
+      const ws = new WebSocket(FAPI_WS_STREAM);
+      wsConn = ws;
+
+      ws.onopen = () => {
+        wsConnected = true;
+        wsReconnectDelay = 1500;
+        updateWsIndicator();
+      };
+
+      ws.onmessage = (evt) => {
+        let ticks;
+        try { ticks = JSON.parse(evt.data); } catch (_) { return; }
+        if (!Array.isArray(ticks)) return;
+
+        let anyAlertUpdated = false;
+        for (const t of ticks) {
+          const sym = t.s;
+          if (!myCoins.includes(sym)) continue;
+
+          const close = parseFloat(t.c);
+          const open = parseFloat(t.o);
+          const qVol = parseFloat(t.q);
+          if (!isFinite(close) || close <= 0) continue;
+
+          const pct24h = open > 0 ? ((close - open) / open) * 100 : 0;
+          const existing = coinData[sym] || { sym: sym.replace("USDT", ""), fullSym: sym };
+          existing.price = close;
+          existing.change24h = pct24h;
+          existing.volume24h = qVol;
+          if (existing.avgVolume > 0) {
+            existing.volChange = ((qVol - existing.avgVolume) / existing.avgVolume) * 100;
+          }
+          if (existing.avgPrice > 0) {
+            existing.vsAvg = ((close - existing.avgPrice) / existing.avgPrice) * 100;
+          }
+          coinData[sym] = existing;
+
+          patchRowInPlace(sym, existing);
+          if (checkSingleSymbolPriceAlerts(existing)) anyAlertUpdated = true;
         }
-        const perm = Notification.permission;
-        el.textContent = perm === "granted"
-          ? "✓ Notifications allowed"
-          : perm === "denied"
-            ? "✗ Blocked — check browser settings"
-            : "Click toggle to request permission";
+
+        if (anyAlertUpdated) {
+          save();
+          renderAlertList();
+          updateAlertDot();
+        }
+      };
+
+      ws.onclose = () => {
+        wsConnected = false;
+        updateWsIndicator();
+        setTimeout(connectFuturesWebSocket, wsReconnectDelay);
+        wsReconnectDelay = Math.min(wsReconnectDelay * 1.8, 30000);
+      };
+
+      ws.onerror = () => ws.close();
+    }
+
+    /* === REST DATA FETCHERS === */
+    async function fetchAllTickers() {
+      const r = await fetch(FAPI_TICKER);
+      const arr = await r.json();
+      if (!Array.isArray(arr)) throw new Error("Bad ticker response");
+      return arr;
+    }
+
+    async function getTickers() {
+      const arr = await fetchAllTickers();
+      return Object.fromEntries(arr.map((t) => [t.symbol, t]));
+    }
+
+    async function getKlines(sym) {
+      const days = settings.avgDays || 35;
+      const r = await fetch(`${FAPI_KLINES}?symbol=${sym}&interval=1d&limit=${days + 1}`);
+      const k = await r.json();
+      if (!Array.isArray(k) || k.length < 2) throw new Error("bad klines");
+      const closes = k.map((x) => +x[4]);
+      const highs = k.map((x) => +x[2]);
+      const lows = k.map((x) => +x[3]);
+      const qvols = k.map((x) => +x[7]);
+      const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+      const pastVols = qvols.slice(0, -1);
+      const avgVol = pastVols.length ? avg(pastVols) : 0;
+      const cur = closes[closes.length - 1];
+      const p24 = closes[closes.length - 2] || cur;
+      const p7 = closes[closes.length - 8] || cur;
+      const p30 = closes[0] || cur;
+      const avgP = avg(closes);
+      return {
+        price: cur,
+        avgPrice: avgP,
+        avgHigh: avg(highs),
+        avgLow: avg(lows),
+        avgVolume: avgVol,
+        change24h: ((cur - p24) / p24) * 100,
+        change7d: ((cur - p7) / p7) * 100,
+        change30d: ((cur - p30) / p30) * 100,
+        vsAvg: ((cur - avgP) / avgP) * 100,
+      };
+    }
+
+    function parseOIHistory(arr) {
+      if (!Array.isArray(arr) || arr.length === 0) return null;
+      const last = arr[arr.length - 1];
+      const value = parseFloat(last.sumOpenInterestValue);
+      let delta = null;
+      if (arr.length >= 2) {
+        const first = parseFloat(arr[0].sumOpenInterestValue);
+        if (first > 0 && isFinite(value)) {
+          delta = ((value - first) / first) * 100;
+        }
       }
+      return { value: isFinite(value) ? value : null, delta: isFinite(delta) ? delta : null };
+    }
 
-      function fmtPrice(p) {
-        if (!p && p !== 0) return "—";
-        if (p < 0.000001) return "$" + p.toExponential(4);
-        if (p < 0.01) return "$" + p.toFixed(8).replace(/\.?0+$/, "");
-        if (p < 1) return "$" + p.toFixed(6).replace(/\.?0+$/, "");
-        return "$" + p.toLocaleString(undefined, {
-          minimumFractionDigits: 2, maximumFractionDigits: 2,
-        });
-      }
+    async function getOI(sym, currentPrice) {
+      try {
+        const r = await fetch(`${FAPI_OI_HIST}?symbol=${sym}&period=1d&limit=2`);
+        if (r.ok) {
+          const parsed = parseOIHistory(await r.json());
+          if (parsed) return parsed;
+        }
+      } catch (_) {}
+      try {
+        const url = `${FAPI_OI_HIST}?symbol=${sym}&period=1d&limit=2`;
+        const r = await fetch(VIA_PROXY(url));
+        if (r.ok) {
+          const parsed = parseOIHistory(await r.json());
+          if (parsed) return parsed;
+        }
+      } catch (_) {}
+      try {
+        const r = await fetch(`${FAPI_OI_CUR}?symbol=${sym}`);
+        if (r.ok) {
+          const data = await r.json();
+          const contracts = parseFloat(data.openInterest);
+          if (isFinite(contracts) && isFinite(currentPrice)) {
+            return { value: contracts * currentPrice, delta: null };
+          }
+        }
+      } catch (_) {}
+      return { value: null, delta: null };
+    }
 
-      function fmtVol(v) {
-        if (!v) return "$0";
-        if (v >= 1e12) return "$" + (v / 1e12).toFixed(2) + "T";
-        if (v >= 1e9) return "$" + (v / 1e9).toFixed(2) + "B";
-        if (v >= 1e6) return "$" + (v / 1e6).toFixed(2) + "M";
-        if (v >= 1e3) return "$" + (v / 1e3).toFixed(0) + "K";
-        return "$" + v.toFixed(0);
-      }
-
-      function pctClass(n) { return n > 0 ? "pos" : n < 0 ? "neg" : "zero"; }
-      function pctStr(n, d = 2) {
-        if (n === undefined || n === null || isNaN(n)) return "—";
-        return (n >= 0 ? "+" : "") + n.toFixed(d) + "%";
-      }
-
-      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-      async function fetchAllTickers() {
-        const r = await fetch(FAPI_TICKER);
+    async function getFundingRates() {
+      try {
+        const r = await fetch(FAPI_PREMIUM_INDEX);
         const arr = await r.json();
-        if (!Array.isArray(arr)) throw new Error("Bad ticker response");
-        return arr;
+        if (!Array.isArray(arr)) return {};
+        const map = {};
+        arr.forEach((p) => {
+          const fr = parseFloat(p.lastFundingRate);
+          if (isFinite(fr)) map[p.symbol] = fr;
+        });
+        return map;
+      } catch (_) {
+        return {};
       }
+    }
 
-      async function getTickers() {
-        const arr = await fetchAllTickers();
-        return Object.fromEntries(arr.map((t) => [t.symbol, t]));
-      }
-
-      async function getKlines(sym) {
-        const days = settings.avgDays || 35;
-        const r = await fetch(`${FAPI_KLINES}?symbol=${sym}&interval=1d&limit=${days + 1}`);
-        const k = await r.json();
-        if (!Array.isArray(k) || k.length < 2) throw new Error("bad klines");
-        const closes = k.map((x) => +x[4]),
-          highs = k.map((x) => +x[2]),
-          lows = k.map((x) => +x[3]),
-          qvols = k.map((x) => +x[7]);
-        const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
-        const pastVols = qvols.slice(0, -1);
-        const avgVol = pastVols.length ? avg(pastVols) : 0;
-        const cur = closes[closes.length - 1],
-          p24 = closes[closes.length - 2] || cur,
-          p7 = closes[closes.length - 8] || cur,
-          p30 = closes[0] || cur;
-        const avgP = avg(closes);
-        return {
-          price: cur, avgPrice: avgP, avgHigh: avg(highs), avgLow: avg(lows),
-          avgVolume: avgVol,
-          change24h: ((cur - p24) / p24) * 100,
-          change7d: ((cur - p7) / p7) * 100,
-          change30d: ((cur - p30) / p30) * 100,
-          vsAvg: ((cur - avgP) / avgP) * 100,
-        };
-      }
-
-      // Parse an openInterestHist response
-      function parseOIHistory(arr) {
-        if (!Array.isArray(arr) || arr.length === 0) return null;
-        const last = arr[arr.length - 1];
-        const value = parseFloat(last.sumOpenInterestValue);
-        let delta = null;
-        if (arr.length >= 2) {
-          const first = parseFloat(arr[0].sumOpenInterestValue);
-          if (first > 0 && isFinite(value)) {
-            delta = ((value - first) / first) * 100;
-          }
-        }
-        return {
-          value: isFinite(value) ? value : null,
-          delta: isFinite(delta) ? delta : null,
-        };
-      }
-
-      // Get OI + 24h Δ — direct, then proxy, then fallback to current OI × price
-      async function getOI(sym, currentPrice) {
-        // 1) Direct historical (some networks allow it)
-        try {
-          const r = await fetch(`${FAPI_OI_HIST}?symbol=${sym}&period=1d&limit=2`);
-          if (r.ok) {
-            const arr = await r.json();
-            const parsed = parseOIHistory(arr);
-            if (parsed) return parsed;
-          }
-        } catch (e) {
-          // likely CORS — will try proxy
-        }
-
-        // 2) Historical via CORS proxy
-        try {
-          const url = `${FAPI_OI_HIST}?symbol=${sym}&period=1d&limit=2`;
-          const r = await fetch(VIA_PROXY(url));
-          if (r.ok) {
-            const arr = await r.json();
-            const parsed = parseOIHistory(arr);
-            if (parsed) return parsed;
-          }
-        } catch (e) {
-          console.warn(`OI proxy failed for ${sym}`, e);
-        }
-
-        // 3) Fallback: current OI × price (no delta)
-        try {
-          const r = await fetch(`${FAPI_OI_CUR}?symbol=${sym}`);
-          if (r.ok) {
-            const data = await r.json();
-            const contracts = parseFloat(data.openInterest);
-            if (isFinite(contracts) && isFinite(currentPrice)) {
-              return { value: contracts * currentPrice, delta: null };
-            }
-          }
-        } catch (e) {
-          console.warn(`OI fallback failed for ${sym}`, e);
-        }
-
-        return { value: null, delta: null };
-      }
-
-      async function getFundingRates() {
-        try {
-          const r = await fetch(FAPI_PREMIUM_INDEX);
-          const arr = await r.json();
-          if (!Array.isArray(arr)) return {};
-          const map = {};
-          arr.forEach((p) => {
-            const fr = parseFloat(p.lastFundingRate);
-            if (isFinite(fr)) map[p.symbol] = fr;
-          });
-          return map;
-        } catch (e) {
-          console.warn("Funding fetch failed", e);
-          return {};
+    /* === HOT SYMBOL PROMOTION (FAVORITES + TOP SCANNER SETUPS) === */
+    function rebuildHotSymbols(scoredHits = []) {
+      const next = new Set(favorites.filter((s) => myCoins.includes(s)));
+      for (const h of scoredHits) {
+        if (next.size >= MAX_HOT_SYMBOLS) break;
+        if (h?.coin?.fullSym && myCoins.includes(h.coin.fullSym)) {
+          next.add(h.coin.fullSym);
         }
       }
+      // Also keep active open-position symbols in Hot Watch
+      Object.keys(positions).forEach((shortSym) => {
+        const full = shortSym.endsWith("USDT") ? shortSym : shortSym + "USDT";
+        if (myCoins.includes(full) && next.size < MAX_HOT_SYMBOLS) next.add(full);
+      });
+      hotSymbols = next;
+      updateWsIndicator();
+    }
 
-      // === REFRESH (fixed — properly closed try/catch/finally) ===
-      async function refreshData(targetSyms = null) {
-        const target = targetSyms || myCoins;
-        if (!target.length) return;
-        const bar = document.getElementById("progressBar");
-        bar.style.width = "0%";
-        document.getElementById("statusText").textContent = "Refreshing…";
+    /* === PROGRESSIVE BATCHED REFRESH (15m FULL + 1m HOT) === */
+    async function refreshData(targetSyms = null, isHotPass = false) {
+      const target = (targetSyms || myCoins).filter((s) => myCoins.includes(s));
+      if (!target.length) return;
 
-        try {
-          // 1. All tickers (1 call)
-          const tickers = await getTickers();
-          allTickers = tickers;
-          allTickersTime = Date.now();
+      const bar = document.getElementById("progressBar");
+      if (!isHotPass) {
+        bar.style.width = "5%";
+        document.getElementById("statusText").textContent = `Refreshing ${target.length} coins…`;
+      }
 
-          // 2. Funding rates (1 call)
-          const fundingMap = await getFundingRates();
+      try {
+        const [tickers, fundingMap] = await Promise.all([getTickers(), getFundingRates()]);
+        allTickers = tickers;
+        allTickersTime = Date.now();
 
-          // 3. Which need fresh klines?
-          const toFetch = target.filter(
-            (s) => !coinData[s] || !coinData[s].avgPrice ||
-                   targetSyms !== null || favorites.includes(s),
-          );
-          const fetchedSet = new Set(toFetch);
+        // Update instant ticker/funding fields across all target coins first
+        target.forEach((sym) => {
+          const t = tickers[sym];
+          if (!t) return;
+          const prev = coinData[sym] || { sym: sym.replace("USDT", ""), fullSym: sym };
+          prev.price = +t.lastPrice;
+          prev.change24h = +t.priceChangePercent;
+          prev.volume24h = +t.quoteVolume;
+          if (prev.avgVolume > 0) prev.volChange = ((prev.volume24h - prev.avgVolume) / prev.avgVolume) * 100;
+          if (prev.avgPrice > 0) prev.vsAvg = ((prev.price - prev.avgPrice) / prev.avgPrice) * 100;
+          const fr = fundingMap[sym];
+          if (fr != null && isFinite(fr)) prev.fundingRate = fr;
+          coinData[sym] = prev;
+        });
+        render();
 
-          // 4. Klines + OI for new/favorite coins (batched)
-          const BATCH = 3;
-          for (let i = 0; i < toFetch.length; i += BATCH) {
-            const batch = toFetch.slice(i, i + BATCH);
-            await Promise.all(
-              batch.map(async (sym) => {
-                try {
-                  const t = tickers[sym] || {};
-                  const [k, oi] = await Promise.all([
-                    getKlines(sym),
-                    getOI(sym, +t.lastPrice || null),
-                  ]);
-                  const curVol = +(t.quoteVolume || 0);
-                  const volChange = k.avgVolume > 0
-                    ? ((curVol - k.avgVolume) / k.avgVolume) * 100
-                    : 0;
-                  const fr = fundingMap[sym];
-                  coinData[sym] = {
-                    sym: sym.replace("USDT", ""),
-                    fullSym: sym,
-                    price: +(t.lastPrice || k.price),
-                    change24h: +(t.priceChangePercent || k.change24h),
-                    change7d: k.change7d,
-                    change30d: k.change30d,
-                    avgPrice: k.avgPrice,
-                    avgHigh: k.avgHigh,
-                    avgLow: k.avgLow,
-                    avgVolume: k.avgVolume,
-                    volume24h: curVol,
-                    volChange,
-                    vsAvg: k.vsAvg,
-                    openInterest: oi.value,
-                    oiDelta: oi.delta,
-                    fundingRate: fr != null && isFinite(fr) ? fr : null,
-                  };
-                } catch (e) {
-                  console.warn("Skip", sym, e);
+        const BATCH = isHotPass ? 5 : 6;
+        for (let i = 0; i < target.length; i += BATCH) {
+          const batch = target.slice(i, i + BATCH);
+          await Promise.all(
+            batch.map(async (sym) => {
+              try {
+                const t = tickers[sym] || {};
+                const needsKlines = !isHotPass || !coinData[sym]?.avgPrice;
+                const [k, oi] = await Promise.all([
+                  needsKlines ? getKlines(sym) : Promise.resolve(null),
+                  getOI(sym, +(t.lastPrice || coinData[sym]?.price) || null),
+                ]);
+
+                const prev = coinData[sym] || { sym: sym.replace("USDT", ""), fullSym: sym };
+                const curVol = +(t.quoteVolume || prev.volume24h || 0);
+                const fr = fundingMap[sym];
+
+                if (k) {
+                  prev.avgPrice = k.avgPrice;
+                  prev.avgHigh = k.avgHigh;
+                  prev.avgLow = k.avgLow;
+                  prev.avgVolume = k.avgVolume;
+                  prev.change7d = k.change7d;
+                  prev.change30d = k.change30d;
+                  prev.vsAvg = k.vsAvg;
                 }
-              }),
-            );
-            bar.style.width =
-              Math.min(100, ((i + batch.length) / Math.max(toFetch.length, 1)) * 100) + "%";
-          }
+                prev.price = +(t.lastPrice || prev.price || (k && k.price));
+                prev.change24h = +(t.priceChangePercent || prev.change24h || (k && k.change24h));
+                prev.volume24h = curVol;
+                prev.volChange = prev.avgVolume > 0 ? ((curVol - prev.avgVolume) / prev.avgVolume) * 100 : 0;
+                if (prev.avgPrice > 0) prev.vsAvg = ((prev.price - prev.avgPrice) / prev.avgPrice) * 100;
+                if (oi.value != null) prev.openInterest = oi.value;
+                if (oi.delta != null) prev.oiDelta = oi.delta;
+                if (fr != null && isFinite(fr)) prev.fundingRate = fr;
 
-          // 5. Ticker-only update for cached coins + funding refresh
-          target.forEach((sym) => {
-            const t = tickers[sym];
-            const c = coinData[sym];
-            if (!t || !c) return;
-            c.price = +t.lastPrice;
-            c.change24h = +t.priceChangePercent;
-            c.volume24h = +t.quoteVolume;
-            if (c.avgVolume) {
-              c.volChange = ((c.volume24h - c.avgVolume) / c.avgVolume) * 100;
-            }
-            const fr = fundingMap[sym];
-            if (fr != null && isFinite(fr)) c.fundingRate = fr;
-          });
+                coinData[sym] = prev;
+              } catch (e) {
+                console.warn("Skip", sym, e);
+              }
+            })
+          );
 
-          // 6. Refresh OI for cached coins (batched + polite delay)
-          const cachedOI = target.filter((s) => coinData[s] && !fetchedSet.has(s));
-          const OI_BATCH = 5;
-          for (let i = 0; i < cachedOI.length; i += OI_BATCH) {
-            const batch = cachedOI.slice(i, i + OI_BATCH);
-            await Promise.all(
-              batch.map(async (sym) => {
-                try {
-                  const oi = await getOI(sym, coinData[sym].price);
-                  if (oi.value != null) coinData[sym].openInterest = oi.value;
-                  if (oi.delta != null) coinData[sym].oiDelta = oi.delta;
-                } catch {}
-              }),
-            );
-            await sleep(100);
+          // Progressive render after every small batch so UI updates immediately
+          render();
+          if (!isHotPass) {
+            bar.style.width = Math.min(100, ((i + batch.length) / Math.max(target.length, 1)) * 100) + "%";
           }
-        } catch (e) {
-          console.error("refreshData error", e);
+          await sleep(60);
         }
+      } catch (e) {
+        console.error("refreshData error", e);
+      }
 
-        // Always reset progress bar and status (even on partial failure)
+      if (!isHotPass) {
         bar.style.width = "100%";
-        setTimeout(() => {
-          bar.style.width = "0%";
-        }, 500);
-        document.getElementById("statusText").textContent =
-          "Updated " + DateTime.now().toFormat("HH:mm:ss");
-        save();
-        render();
-        checkAlerts();
+        setTimeout(() => { bar.style.width = "0%"; }, 450);
+      }
+      const tag = isHotPass ? `Hot (${target.length})` : "Full";
+      document.getElementById("statusText").textContent = `${tag} updated ${DateTime.now().toFormat("HH:mm:ss")}`;
+
+      save();
+      checkAlerts();
+      if (autoScanEnabled) {
+        runScanner(false);
+      }
+    }
+
+    function manualRefresh() {
+      refreshData(null, false);
+    }
+
+    function startTimers() {
+      if (mainTimer) clearInterval(mainTimer);
+      if (hotTimer) clearInterval(hotTimer);
+
+      if (!autoRefreshEnabled) {
+        document.getElementById("statusText").textContent = "Auto-refresh off";
+        return;
       }
 
-      function manualRefresh() {
-        refreshData(null);
-      }
+      const mainMin = Math.max(1, parseInt(settings.refreshMin, 10) || 15);
+      const hotMin = Math.max(1, parseInt(settings.watchRefreshMin, 10) || 1);
 
-      function startTimers() {
-        if (mainTimer) clearInterval(mainTimer);
-        if (watchTimer) clearInterval(watchTimer);
-        if (!autoRefreshEnabled) {
-          document.getElementById("statusText").textContent = "Auto-refresh off";
-          return;
+      mainTimer = setInterval(() => refreshData(null, false), mainMin * 60000);
+      hotTimer = setInterval(() => {
+        rebuildHotSymbols();
+        if (hotSymbols.size > 0) {
+          refreshData([...hotSymbols], true);
+        } else if (autoScanEnabled) {
+          runScanner(false);
         }
-        const mainMin = Math.max(1, parseInt(settings.refreshMin) || 60);
-        const watchMin = Math.max(1, parseInt(settings.watchRefreshMin) || 15);
-        mainTimer = setInterval(() => refreshData(null), mainMin * 60000);
-        if (favorites.length > 0) {
-          watchTimer = setInterval(() => refreshData(favorites), watchMin * 60000);
-        }
-        document.getElementById("statusText").textContent =
-          `Auto: ${mainMin}min / Watch: ${watchMin}min`;
-      }
+      }, hotMin * 60000);
+    }
 
-      function saveSettings() {
-        settings.avgDays = Math.max(1, parseInt(document.getElementById("setAvgDays").value) || 35);
-        settings.refreshMin = Math.max(1, parseInt(document.getElementById("setRefreshMin").value) || 60);
-        settings.watchRefreshMin = Math.max(1, parseInt(document.getElementById("setWatchRefreshMin").value) || 15);
-        save();
-        startTimers();
-        closeAll();
-        refreshData(null);
-      }
+    function saveSettings() {
+      settings.avgDays = Math.max(1, parseInt(document.getElementById("setAvgDays").value, 10) || 35);
+      settings.refreshMin = Math.max(1, parseInt(document.getElementById("setRefreshMin").value, 10) || 15);
+      settings.watchRefreshMin = Math.max(1, parseInt(document.getElementById("setWatchRefreshMin").value, 10) || 1);
+      save();
+      startTimers();
+      closeAll();
+      refreshData(null, false);
+    }
 
-      /* === CHIPS === */
-      function toggleChip(k) {
-        if (activeChips.has(k)) activeChips.delete(k);
-        else activeChips.add(k);
-        const el = document.getElementById("chip-" + k);
-        if (el) el.classList.toggle("on", activeChips.has(k));
-        render();
-      }
+    /* === CHIPS === */
+    function toggleChip(k) {
+      if (activeChips.has(k)) activeChips.delete(k);
+      else activeChips.add(k);
+      const el = document.getElementById("chip-" + k);
+      if (el) el.classList.toggle("on", activeChips.has(k));
+      render();
+    }
 
-      function clearChips() {
-        activeChips.clear();
-        document.querySelectorAll(".chip").forEach((el) => el.classList.remove("on"));
-        render();
-      }
+    function clearChips() {
+      activeChips.clear();
+      document.querySelectorAll(".chip").forEach((el) => el.classList.remove("on"));
+      render();
+    }
 
-      function matchesActiveChips(c) {
-        if (!activeChips.size) return true;
-        for (const k of activeChips) {
-          const f = STRATEGY_FILTERS[k];
-          if (f && f.test(c)) return true;
-        }
-        return false;
+    function matchesActiveChips(c) {
+      if (!activeChips.size) return true;
+      for (const k of activeChips) {
+        const f = STRATEGY_FILTERS[k];
+        if (f && f.test(c)) return true;
       }
+      return false;
+    }
 
-      function updateChipBadge(count) {
-        const el = document.getElementById("chipBadge");
-        if (!activeChips.size) {
-          el.classList.add("hidden");
-          return;
-        }
-        el.classList.remove("hidden");
-        el.textContent = `${count} match${count === 1 ? "" : "es"}`;
-        el.classList.toggle("zero", count === 0);
+    function updateChipBadge(count) {
+      const el = document.getElementById("chipBadge");
+      if (!activeChips.size) {
+        el.classList.add("hidden");
+        return;
       }
+      el.classList.remove("hidden");
+      el.textContent = `${count} match${count === 1 ? "" : "es"}`;
+      el.classList.toggle("zero", count === 0);
+    }
 
-      /* === TOP MOVERS === */
-      async function refreshMovers() {
-        const el = document.getElementById("moversResults");
-        el.innerHTML = '<div style="text-align:center;padding:16px;color:var(--dim);font-size:12px">Fetching market data…</div>';
-        try {
-          const arr = await fetchAllTickers();
-          allTickers = Object.fromEntries(arr.map((t) => [t.symbol, t]));
-          allTickersTime = Date.now();
-          renderMovers();
-        } catch (e) {
-          el.innerHTML = '<div style="text-align:center;padding:16px;color:#da3633;font-size:12px">Failed to load. Check your connection.</div>';
-        }
+    /* === TOP MOVERS === */
+    async function refreshMovers() {
+      const el = document.getElementById("moversResults");
+      el.innerHTML = '<div style="text-align:center;padding:16px;color:var(--dim);font-size:12px">Fetching market data…</div>';
+      try {
+        const arr = await fetchAllTickers();
+        allTickers = Object.fromEntries(arr.map((t) => [t.symbol, t]));
+        allTickersTime = Date.now();
+        renderMovers();
+      } catch (_) {
+        el.innerHTML = '<div style="text-align:center;padding:16px;color:#da3633;font-size:12px">Failed to load. Check your connection.</div>';
       }
+    }
 
-      function getTopMovers(gainersN = 15, losersN = 15, minVol = 500000) {
-        const crypto = Object.values(allTickers).filter(
-          (t) => isCryptoSymbol(t.symbol) && +t.quoteVolume >= minVol,
-        );
-        const sorted = [...crypto].sort(
-          (a, b) => +b.priceChangePercent - +a.priceChangePercent,
-        );
-        return {
-          gainers: sorted.slice(0, gainersN),
-          losers: sorted.slice(-losersN).reverse(),
-        };
+    function getTopMovers(gainersN = 15, losersN = 15, minVol = 500000) {
+      const crypto = Object.values(allTickers).filter((t) => isCryptoSymbol(t.symbol) && +t.quoteVolume >= minVol);
+      const sorted = [...crypto].sort((a, b) => +b.priceChangePercent - +a.priceChangePercent);
+      return { gainers: sorted.slice(0, gainersN), losers: sorted.slice(-losersN).reverse() };
+    }
+
+    function renderMovers() {
+      const el = document.getElementById("moversResults");
+      if (!Object.keys(allTickers).length) {
+        el.innerHTML = '<div style="text-align:center;padding:16px;color:var(--dim);font-size:12px">No market data. Tap ↻ Refresh.</div>';
+        return;
       }
-
-      function renderMovers() {
-        const el = document.getElementById("moversResults");
-        if (!Object.keys(allTickers).length) {
-          el.innerHTML = '<div style="text-align:center;padding:16px;color:var(--dim);font-size:12px">No market data. Tap ↻ Refresh.</div>';
-          return;
-        }
-        const { gainers, losers } = getTopMovers(15, 15);
-        const rowHTML = (t) => {
-          const full = t.symbol;
-          const sym = full.replace("USDT", "");
-          const isFav = favorites.includes(full);
-          const inTracker = myCoins.includes(full);
-          const chg = +t.priceChangePercent;
-          return `<div class="mover-row">
+      const { gainers, losers } = getTopMovers(15, 15);
+      const rowHTML = (t) => {
+        const full = t.symbol;
+        const sym = full.replace("USDT", "");
+        const isFav = favorites.includes(full);
+        const inTracker = myCoins.includes(full);
+        const chg = +t.priceChangePercent;
+        return `
+          <div class="mover-row">
             <button class="star-btn${isFav ? " on" : ""}" onclick="event.stopPropagation();toggleStar('${full}',event);renderMovers()">${isFav ? "★" : "☆"}</button>
             <span class="m-sym">${sym}</span>
             <span class="m-price">${fmtPrice(+t.lastPrice)}</span>
@@ -1085,641 +1359,534 @@
               ? '<span style="font-size:10px;color:var(--dim);min-width:54px;text-align:right">✓ Tracked</span>'
               : `<button class="btn btn-sm" onclick="event.stopPropagation();addSymbol('${full}');renderMovers()" style="min-width:54px;justify-content:center">+ Add</button>`}
           </div>`;
-        };
-        const age = allTickersTime ? Math.round((Date.now() - allTickersTime) / 1000) + "s ago" : "";
-        el.innerHTML = `
-          <div style="font-size:10px;color:var(--dim);margin-bottom:8px">Updated ${age}</div>
-          <div class="panel-section" style="color:#26a641">▲ Top Gainers (24h)</div>
-          ${gainers.map(rowHTML).join("")}
-          <div class="panel-section" style="color:#da3633;margin-top:14px">▼ Top Losers (24h)</div>
-          ${losers.map(rowHTML).join("")}
-        `;
-      }
-
-      async function addTopMoversToTracker() {
-        if (!Object.keys(allTickers).length) await refreshMovers();
-        const { gainers, losers } = getTopMovers(10, 10);
-        const picks = [...gainers, ...losers].map((t) => t.symbol);
-        const added = picks.filter((s) => !myCoins.includes(s));
-        if (!added.length) return alert("All top movers are already tracked.");
-        myCoins.push(...added);
-        save();
-        renderCoinList();
-        render();
-        refreshData(added);
-        alert(`Added ${added.length} symbol(s) from top movers.`);
-      }
-
-      async function loadTopMovers() {
-        if (!Object.keys(allTickers).length) {
-          document.getElementById("statusText").textContent = "Fetching market data…";
-          try {
-            const arr = await fetchAllTickers();
-            allTickers = Object.fromEntries(arr.map((t) => [t.symbol, t]));
-            allTickersTime = Date.now();
-          } catch (e) {
-            return alert("Failed to fetch tickers.");
-          }
-        }
-        const { gainers, losers } = getTopMovers(25, 25);
-        const picks = [...gainers, ...losers].map((t) => t.symbol);
-        const added = picks.filter((s) => !myCoins.includes(s));
-        if (!added.length) return alert("Top movers are already tracked.");
-        myCoins.push(...added);
-        save();
-        renderCoinList();
-        render();
-        refreshData(added);
-        closeAll();
-      }
-
-      async function loadAllCrypto() {
-        if (!Object.keys(allTickers).length) {
-          document.getElementById("statusText").textContent = "Fetching market data…";
-          try {
-            const arr = await fetchAllTickers();
-            allTickers = Object.fromEntries(arr.map((t) => [t.symbol, t]));
-            allTickersTime = Date.now();
-          } catch (e) {
-            return alert("Failed to fetch tickers.");
-          }
-        }
-        const all = Object.values(allTickers)
-          .filter((t) => isCryptoSymbol(t.symbol) && +t.quoteVolume >= 100000)
-          .map((t) => t.symbol);
-        const added = all.filter((s) => !myCoins.includes(s));
-        if (!added.length) return alert("All USDT-M perps are already loaded.");
-        if (!confirm(`Add ${added.length} USDT-M perpetuals? This fetches klines + OI for all of them — may take 1-2 minutes.`))
-          return;
-        myCoins.push(...added);
-        save();
-        renderCoinList();
-        render();
-        closeAll();
-        refreshData(added);
-      }
-
-      function addSymbol(sym) {
-        if (myCoins.includes(sym)) return;
-        myCoins.push(sym);
-        save();
-        renderCoinList();
-        refreshData([sym]);
-      }
-
-      /* === ALERTS === */
-      function addAlert() {
-        let sym = document.getElementById("alertSym").value.trim().toUpperCase();
-        if (!sym.endsWith("USDT")) sym += "USDT";
-        const cond = document.getElementById("alertCond").value;
-        const val = parseFloat(document.getElementById("alertVal").value);
-        if (!sym || isNaN(val)) return alert("Enter symbol and value.");
-        priceAlerts.push({ id: Date.now(), sym, cond, val, triggered: false });
-        document.getElementById("alertSym").value = "";
-        document.getElementById("alertVal").value = "";
-        save();
-        renderAlertList();
-        updateAlertDot();
-      }
-
-      function removeAlert(id) {
-        priceAlerts = priceAlerts.filter((a) => a.id !== id);
-        save();
-        renderAlertList();
-        updateAlertDot();
-      }
-
-      function renderAlertList() {
-        const el = document.getElementById("alertList");
-        if (!priceAlerts.length) {
-          el.innerHTML = '<div style="font-size:12px;color:var(--dim);padding:8px 0">No alerts set.</div>';
-          return;
-        }
-        el.innerHTML = priceAlerts.map((a) => {
-          const label = a.cond === "above" ? "Price >"
-            : a.cond === "below" ? "Price <"
-            : a.cond === "vsavg_above" ? "% vs Avg >" : "% vs Avg <";
-          const isUp = a.cond.includes("above");
-          return `<div class="alert-item"><div><div style="font-size:12px;font-weight:600;color:#e6edf3">${a.sym.replace("USDT", "")}</div><div style="font-size:10px;color:var(--dim)">${label} ${a.val}</div></div><span class="alert-badge ${isUp ? "badge-up" : "badge-down"}">${isUp ? "↑" : "↓"}</span>${a.triggered ? '<span style="font-size:9px;color:#e3b341">✓ Hit</span>' : ""}<button class="btn btn-red btn-sm" onclick="removeAlert(${a.id})">✕</button></div>`;
-        }).join("");
-      }
-
-      function checkAlerts() {
-        let fired = 0;
-        priceAlerts.forEach((a) => {
-          if (a.triggered) return;
-          const c = coinData[a.sym];
-          if (!c) return;
-          let hit = false;
-          if (a.cond === "above" && c.price >= a.val) hit = true;
-          else if (a.cond === "below" && c.price <= a.val) hit = true;
-          else if (a.cond === "vsavg_above" && c.vsAvg >= a.val) hit = true;
-          else if (a.cond === "vsavg_below" && c.vsAvg <= a.val) hit = true;
-          if (hit) {
-            a.triggered = true;
-            fired++;
-            if (notifEnabled && Notification.permission === "granted") {
-              new Notification(`Alert: ${c.sym}`, {
-                body: `${c.sym} hit target — ${fmtPrice(c.price)}`,
-              });
-            }
-          }
-        });
-        if (fired) {
-          save();
-          renderAlertList();
-        }
-        updateAlertDot();
-      }
-
-      function updateAlertDot() {
-        document.getElementById("alertDot").style.display = priceAlerts.some((a) => !a.triggered) ? "block" : "none";
-      }
-
-      /* === COINS === */
-      function normSym(s) {
-        s = s.trim().toUpperCase();
-        if (!s.endsWith("USDT")) s += "USDT";
-        return s;
-      }
-
-      function addCoin() {
-        const sym = normSym(document.getElementById("newSymbol").value);
-        if (!sym || sym.length < 5) return alert("Enter a valid symbol.");
-        if (myCoins.includes(sym)) return alert(sym + " already added.");
-        myCoins.push(sym);
-        document.getElementById("newSymbol").value = "";
-        save();
-        renderCoinList();
-        refreshData([sym]);
-      }
-
-      const STRATEGIES = {
-        largecap: ["BTCUSDT","ETHUSDT","BNBUSDT","SOLUSDT","XRPUSDT","ADAUSDT","AVAXUSDT","DOTUSDT","POLUSDT","LTCUSDT","LINKUSDT","UNIUSDT","TONUSDT","NEARUSDT","ICPUSDT"],
-        defi: ["AAVEUSDT","UNIUSDT","CRVUSDT","COMPUSDT","MKRUSDT","SUSHIUSDT","1INCHUSDT","BALUSDT","YFIUSDT","CVXUSDT","LDOUSDT","GMXUSDT","JUPUSDT","SNXUSDT","PENDLEUSDT"],
-        l2: ["ARBUSDT","OPUSDT","POLUSDT","IMXUSDT","STRKUSDT","ZKUSDT","METISUSDT","STXUSDT","MANTAUSDT","TAIKOUSDT"],
-        ai: ["FETUSDT","GRTUSDT","BANDUSDT","TRBUSDT","RENDERUSDT","NMRUSDT","WLDUSDT","TAOUSDT","VIRTUALUSDT"],
-        gaming: ["AXSUSDT","SANDUSDT","MANAUSDT","GALAUSDT","ENJUSDT","YGGUSDT","ILVUSDT","PIXELUSDT","MAGICUSDT","APEUSDT"],
-        meme: ["DOGEUSDT","1000SHIBUSDT","1000PEPEUSDT","1000FLOKIUSDT","1000BONKUSDT","WIFUSDT","MOODENGUSDT","POPCATUSDT","1000TURBOUSDT","NEIROUSDT"],
-        privacy: ["ZECUSDT","DASHUSDT","DUSKUSDT"],
-        infra: ["LINKUSDT","DOTUSDT","ATOMUSDT","ICPUSDT","ARUSDT","API3USDT","PYTHUSDT","HBARUSDT","XLMUSDT","FILUSDT"],
       };
+      const age = allTickersTime ? Math.round((Date.now() - allTickersTime) / 1000) + "s ago" : "";
+      el.innerHTML = `
+        <div style="font-size:10px;color:var(--dim);margin-bottom:8px">Updated ${age}</div>
+        <div class="panel-section" style="color:#26a641">▲ Top Gainers (24h)</div>
+        ${gainers.map(rowHTML).join("")}
+        <div class="panel-section" style="color:#da3633;margin-top:14px">▼ Top Losers (24h)</div>
+        ${losers.map(rowHTML).join("")}`;
+    }
 
-      function addStrategy() {
-        const pick = document.getElementById("strategyPick").value;
-        if (!pick) return alert("Select a pack first.");
-        const syms = STRATEGIES[pick] || [];
-        const added = syms.filter((s) => !myCoins.includes(s));
-        if (!added.length) return alert("All coins in this pack are already added.");
-        myCoins.push(...added);
-        document.getElementById("strategyPick").value = "";
-        save();
-        renderCoinList();
-        refreshData(added);
-        alert(`Added ${added.length} coin(s). Some may be skipped if delisted on futures.`);
+    async function addTopMoversToTracker() {
+      if (!Object.keys(allTickers).length) await refreshMovers();
+      const { gainers, losers } = getTopMovers(10, 10);
+      const picks = [...gainers, ...losers].map((t) => t.symbol);
+      const added = picks.filter((s) => !myCoins.includes(s));
+      if (!added.length) return alert("All top movers are already tracked.");
+      myCoins.push(...added);
+      save(); renderCoinList(); render(); refreshData(added, false);
+    }
+
+    async function loadTopMovers() {
+      if (!Object.keys(allTickers).length) {
+        const arr = await fetchAllTickers();
+        allTickers = Object.fromEntries(arr.map((t) => [t.symbol, t]));
+        allTickersTime = Date.now();
       }
+      const { gainers, losers } = getTopMovers(25, 25);
+      const picks = [...gainers, ...losers].map((t) => t.symbol);
+      const added = picks.filter((s) => !myCoins.includes(s));
+      if (!added.length) return alert("Top movers are already tracked.");
+      myCoins.push(...added);
+      save(); renderCoinList(); render(); refreshData(added, false); closeAll();
+    }
 
-      function bulkAdd() {
-        const raw = document.getElementById("bulkSymbols").value;
-        const syms = raw.split(/[\n,]+/).map((s) => normSym(s)).filter((s) => s.length >= 5);
-        const added = syms.filter((s) => !myCoins.includes(s));
-        if (!added.length) return alert("No new coins found.");
-        myCoins.push(...added);
-        document.getElementById("bulkSymbols").value = "";
-        save();
-        renderCoinList();
-        refreshData(added);
+    async function loadAllCrypto() {
+      if (!Object.keys(allTickers).length) {
+        const arr = await fetchAllTickers();
+        allTickers = Object.fromEntries(arr.map((t) => [t.symbol, t]));
+        allTickersTime = Date.now();
       }
+      const all = Object.values(allTickers)
+        .filter((t) => isCryptoSymbol(t.symbol) && +t.quoteVolume >= 100000)
+        .map((t) => t.symbol);
+      const added = all.filter((s) => !myCoins.includes(s));
+      if (!added.length) return alert("All USDT-M perps are already loaded.");
+      if (!confirm(`Add ${added.length} USDT-M perpetuals?`)) return;
+      myCoins.push(...added);
+      save(); renderCoinList(); render(); closeAll(); refreshData(added, false);
+    }
 
-      function removeCoin(sym) {
-        if (!confirm("Remove " + sym + "?")) return;
-        myCoins = myCoins.filter((x) => x !== sym);
-        delete coinData[sym];
-        delete positions[sym.replace("USDT", "")];
-        save();
-        render();
-        renderCoinList();
+    function addSymbol(sym) {
+      if (myCoins.includes(sym)) return;
+      myCoins.push(sym);
+      save(); renderCoinList(); refreshData([sym], false);
+    }
+
+    /* === MANUAL PRICE ALERTS (LIVE WEBSOCKET EVALUATED) === */
+    function addAlert() {
+      let sym = document.getElementById("alertSym").value.trim().toUpperCase();
+      if (!sym) return alert("Enter symbol and value.");
+      if (!sym.endsWith("USDT")) sym += "USDT";
+      const cond = document.getElementById("alertCond").value;
+      const val = parseFloat(document.getElementById("alertVal").value);
+      const repeat = document.getElementById("alertRepeat").checked;
+      if (isNaN(val)) return alert("Enter a numeric target value.");
+
+      priceAlerts.push({ id: Date.now(), sym, cond, val, repeat, triggered: false, lastTriggeredAt: 0 });
+      if (!myCoins.includes(sym)) {
+        myCoins.push(sym);
+        refreshData([sym], true);
       }
+      document.getElementById("alertSym").value = "";
+      document.getElementById("alertVal").value = "";
+      save(); renderAlertList(); updateAlertDot();
+    }
 
-      function renderCoinList() {
-        const el = document.getElementById("coinList");
-        document.getElementById("coinCount").textContent = myCoins.length;
-        if (!myCoins.length) {
-          el.innerHTML = '<div style="font-size:12px;color:var(--dim);padding:8px 0">No coins yet.</div>';
-          return;
-        }
-        el.innerHTML = myCoins.map((s) =>
-          `<div class="coin-item"><span>${s}</span><button class="btn btn-red btn-sm" onclick="removeCoin('${s}')">Remove</button></div>`,
-        ).join("");
+    function removeAlert(id) {
+      priceAlerts = priceAlerts.filter((a) => a.id !== id);
+      save(); renderAlertList(); updateAlertDot();
+    }
+
+    function renderAlertList() {
+      const el = document.getElementById("alertList");
+      if (!priceAlerts.length) {
+        el.innerHTML = '<div style="font-size:12px;color:var(--dim);padding:8px 0">No alerts set.</div>';
+        return;
       }
+      el.innerHTML = priceAlerts.map((a) => {
+        const label = a.cond === "above" ? "Price >" : a.cond === "below" ? "Price <" : a.cond === "vsavg_above" ? "% vs Avg >" : "% vs Avg <";
+        const isUp = a.cond.includes("above");
+        return `
+          <div class="alert-item">
+            <div>
+              <div style="font-size:12px;font-weight:600;color:#e6edf3">${a.sym.replace("USDT", "")} ${a.repeat ? '<span style="font-size:9px;color:var(--accent)">↻</span>' : ""}</div>
+              <div style="font-size:10px;color:var(--dim)">${label} ${a.val}</div>
+            </div>
+            <span class="alert-badge ${isUp ? "badge-up" : "badge-down"}">${isUp ? "↑" : "↓"}</span>
+            ${a.triggered ? '<span style="font-size:9px;color:#e3b341">✓ Hit</span>' : ""}
+            <button class="btn btn-red btn-sm" onclick="removeAlert(${a.id})">✕</button>
+          </div>`;
+      }).join("");
+    }
 
-      /* === FAVORITES === */
-      function toggleStar(sym, e) {
-        if (e) e.stopPropagation();
-        if (favorites.includes(sym)) {
-          favorites = favorites.filter((x) => x !== sym);
-          save();
-          render();
-          startTimers();
-          return;
-        }
-        favorites.push(sym);
-        if (!myCoins.includes(sym)) {
-          myCoins.push(sym);
-          save();
-          renderCoinList();
-          refreshData([sym]);
-        } else {
-          save();
-          render();
-        }
-        startTimers();
-      }
+    function checkSingleSymbolPriceAlerts(c) {
+      if (!priceAlerts.length) return false;
+      const now = Date.now();
+      let changed = false;
 
-      function toggleFavFilter() {
-        showFavOnly = !showFavOnly;
-        document.getElementById("btnFav").className = "btn " + (showFavOnly ? "btn-gold" : "");
-        render();
-      }
+      for (const a of priceAlerts) {
+        if (a.sym !== c.fullSym) continue;
+        if (a.triggered && !a.repeat) continue;
+        if (a.lastTriggeredAt && now - a.lastTriggeredAt < 15 * 60 * 1000) continue;
 
-      /* === POSITIONS === */
-      function calcProfit(sym) {
-        const c = coinData[sym + "USDT"] || Object.values(coinData).find((x) => x.sym === sym);
-        if (!c) return { profit: 0, pct: 0, isShort: false };
-        const pos = positions[sym] || { coins: 0, entryPrice: 0, type: "long" };
-        if (!pos.coins) return { profit: 0, pct: 0, isShort: pos.type === "short" };
-        const isShort = pos.type === "short";
-        const profit = isShort
-          ? (pos.entryPrice - c.price) * pos.coins
-          : (c.price - pos.entryPrice) * pos.coins;
-        const pct = ((isShort ? pos.entryPrice - c.price : c.price - pos.entryPrice) / pos.entryPrice) * 100;
-        return { profit, pct, isShort };
-      }
+        let hit = false;
+        if (a.cond === "above" && c.price >= a.val) hit = true;
+        else if (a.cond === "below" && c.price <= a.val) hit = true;
+        else if (a.cond === "vsavg_above" && c.vsAvg != null && c.vsAvg >= a.val) hit = true;
+        else if (a.cond === "vsavg_below" && c.vsAvg != null && c.vsAvg <= a.val) hit = true;
 
-      function calcAmtFromUsdt(sym) {
-        const price = parseFloat(document.getElementById("fp-" + sym).value) || 0;
-        const usdt = parseFloat(document.getElementById("fu-" + sym).value) || 0;
-        if (price > 0 && usdt > 0)
-          document.getElementById("fa-" + sym).value = (usdt / price).toFixed(8);
-      }
-
-      function savePosition(sym, e) {
-        if (e) e.stopPropagation();
-        const entryPrice = parseFloat(document.getElementById("fp-" + sym).value);
-        const coins = parseFloat(document.getElementById("fa-" + sym).value);
-        const typeSelect = document.getElementById("ptype-" + sym);
-        const type = typeSelect ? typeSelect.value : "long";
-        if (!entryPrice || !coins || entryPrice <= 0 || coins <= 0)
-          return alert("Enter valid entry price and coin amount.");
-        positions[sym] = { coins, entryPrice, type };
-        save();
-        render();
-      }
-
-      function sellPosition(sym, e) {
-        if (e) e.stopPropagation();
-        if (!positions[sym]) return;
-        if (!confirm("Mark " + sym + " as closed? This clears the position.")) return;
-        delete positions[sym];
-        save();
-        render();
-      }
-
-      function deletePosition(sym, e) {
-        if (e) e.stopPropagation();
-        if (!confirm("Delete position for " + sym + "?")) return;
-        delete positions[sym];
-        save();
-        render();
-      }
-
-      /* === RENDER === */
-      function render() {
-        const tbody = document.getElementById("tbody");
-        const q = document.getElementById("search").value.toUpperCase();
-
-        const allCoins = myCoins.map((s) => coinData[s]).filter(Boolean);
-        const chipFiltered = allCoins.filter((c) => matchesActiveChips(c));
-        updateChipBadge(chipFiltered.length);
-
-        let rows = chipFiltered
-          .filter((c) => c.fullSym.toUpperCase().includes(q) || c.sym.toUpperCase().includes(q))
-          .filter((c) => !showFavOnly || favorites.includes(c.fullSym));
-
-        rows.sort((a, b) => {
-          if (sortCol === 0)
-            return sortAsc ? a.sym.localeCompare(b.sym) : b.sym.localeCompare(a.sym);
-          const k = COL_KEYS[sortCol];
-          if (!k) return 0;
-          const A = +a[k] || 0;
-          const B = +b[k] || 0;
-          return sortAsc ? A - B : B - A;
-        });
-
-        document.querySelectorAll("#thead th").forEach((th, i) => {
-          const base = th.getAttribute("data-label") || th.innerText.replace(/[↑↓ ]*$/, "").trim();
-          if (!th.getAttribute("data-label")) th.setAttribute("data-label", base);
-          th.innerHTML = base + (i === sortCol
-            ? `<span style="color:#539bf5;margin-left:2px">${sortAsc ? "↑" : "↓"}</span>`
-            : "");
-        });
-
-        if (!rows.length) {
-          tbody.innerHTML = `<tr class="loading-row"><td colspan="${TOTAL_COLS}"><div class="empty-state">${
-            myCoins.length
-              ? "No results match your filters."
-              : "<strong>Welcome!</strong> Loading top movers or add coins via <strong>Manage</strong>."
-          }</div></td></tr>`;
-          applyColVis();
-          return;
-        }
-
-        tbody.innerHTML = rows.map((c) => {
-          const sym = c.sym, full = c.fullSym || sym + "USDT";
-          const isFav = favorites.includes(full);
-          const prof = calcProfit(sym);
-          const profHTML = prof.profit !== 0
-            ? `<span class="${prof.profit >= 0 ? "pos" : "neg"}">${prof.profit >= 0 ? "+" : ""}$${Math.abs(prof.profit).toFixed(2)} <small>(${pctStr(prof.pct)})</small></span>`
-            : '<span class="zero">—</span>';
-          const pos = positions[sym];
-          const isOpen = openSym === sym;
-          const posType = pos?.type || "long";
-          const tradeUrl = FUTURES_TRADE_URL(full);
-
-          const oiHTML = c.openInterest != null ? fmtVol(c.openInterest) : '<span class="zero">—</span>';
-          const oiDeltaHTML = c.oiDelta != null && isFinite(c.oiDelta)
-            ? `<span class="${pctClass(c.oiDelta)}">${pctStr(c.oiDelta)}</span>`
-            : '<span class="zero">—</span>';
-          const frHTML = c.fundingRate != null && isFinite(c.fundingRate)
-            ? `<span class="${c.fundingRate > 0 ? "pos" : c.fundingRate < 0 ? "neg" : "zero"}">${(c.fundingRate * 100).toFixed(4)}%</span>`
-            : '<span class="zero">—</span>';
-
-          return `
-      <tr class="data-row" onclick="toggleRow('${sym}')">
-        <td><div class="sym-cell">
-          <button class="star-btn${isFav ? " on" : ""}" onclick="toggleStar('${full}',event)">${isFav ? "★" : "☆"}</button>
-          <a class="sym-link" onclick="event.stopPropagation();window.open('${tradeUrl}','_blank')" href="${tradeUrl}" target="_blank">${sym}<svg viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a>
-        </div></td>
-        <td class="${pctClass(c.vsAvg)}">${pctStr(c.vsAvg)}</td>
-        <td class="${pctClass(c.volChange)}">${pctStr(c.volChange)}</td>
-        <td class="${pctClass(c.change24h)}">${pctStr(c.change24h)}</td>
-        <td class="${pctClass(c.change7d)}">${pctStr(c.change7d)}</td>
-        <td class="${pctClass(c.change30d)}">${pctStr(c.change30d)}</td>
-        <td style="font-weight:600">${fmtPrice(c.price)}</td>
-        <td>${fmtPrice(c.avgPrice)}</td>
-        <td>${fmtPrice(c.avgHigh)}</td>
-        <td>${fmtPrice(c.avgLow)}</td>
-        <td>${fmtVol(c.volume24h)}</td>
-        <td>${oiHTML}</td>
-        <td>${oiDeltaHTML}</td>
-        <td>${frHTML}</td>
-        <td>${profHTML}</td>
-      </tr>
-      <tr class="expand-row" style="display:${isOpen ? "table-row" : "none"}" id="exp-${sym}">
-        <td colspan="${TOTAL_COLS}"><div class="expand-inner">
-          <h4>Position — ${sym} <span style="font-size:10px;color:var(--dim);margin-left:6px">(${posType.toUpperCase()})</span></h4>
-          <div class="pos-grid">
-            <div class="pos-field"><label>Entry price ($)</label><input type="number" id="fp-${sym}" value="${pos?.entryPrice || c.price}" step="any" oninput="calcAmtFromUsdt('${sym}')" /></div>
-            <div class="pos-field"><label>USDT amount</label><input type="number" id="fu-${sym}" value="${pos ? (pos.coins * pos.entryPrice).toFixed(2) : ""}" placeholder="Optional" oninput="calcAmtFromUsdt('${sym}')" step="any" /></div>
-            <div class="pos-field"><label>Coin amount</label><input type="number" id="fa-${sym}" value="${pos?.coins || ""}" placeholder="e.g. 1.5" step="any" /></div>
-            <div class="pos-field"><label>Current value</label><input type="text" readonly value="${pos ? fmtPrice(pos.coins * c.price) : "—"}" style="color:var(--dim);cursor:default" /></div>
-            <div class="pos-field"><label>Direction</label><select id="ptype-${sym}" onchange="updatePositionType('${sym}',this.value)"><option value="long" ${posType === "long" ? "selected" : ""}>LONG</option><option value="short" ${posType === "short" ? "selected" : ""}>SHORT</option></select></div>
-          </div>
-          <div class="pos-msg" id="pm-${sym}">${pos ? `<span class="${prof.profit >= 0 ? "pos" : "neg"}">P&L: ${prof.profit >= 0 ? "+" : ""}$${prof.profit.toFixed(2)} (${pctStr(prof.pct)})</span>` : "Enter amounts above and click Save."}</div>
-          <div class="pos-actions">
-            <button class="btn btn-green" onclick="savePosition('${sym}',event)">💰 Save</button>
-            <button class="btn btn-red" onclick="sellPosition('${sym}',event)">📤 Close</button>
-            <button class="btn" onclick="event.stopPropagation();openSym=null;render()">✕ Hide</button>
-            <button class="btn btn-red" style="background:#c93c0d;border-color:#c93c0d" onclick="deletePosition('${sym}',event)">🗑 Delete</button>
-          </div>
-        </div></td>
-      </tr>`;
-        }).join("");
-
-        applyColVis();
-        updateAlertDot();
-      }
-
-      function updatePositionType(sym, type) {
-        if (!positions[sym]) positions[sym] = { coins: 0, entryPrice: 0, type: "long" };
-        positions[sym].type = type;
-        save();
-        render();
-      }
-
-      function toggleRow(sym) {
-        openSym = openSym === sym ? null : sym;
-        render();
-      }
-
-      /* === COLUMNS === */
-      function buildColToggles() {
-        document.getElementById("colToggles").innerHTML = Object.entries(COL_LABELS)
-          .map(([k, label]) =>
-            `<label class="col-toggle"><input type="checkbox" ${visibleCols[k] ? "checked" : ""} onchange="toggleCol('${k}',this.checked)" /> ${label}</label>`,
-          ).join("");
-      }
-
-      function toggleCol(k, v) {
-        visibleCols[k] = v;
-        save();
-        applyColVis();
-      }
-
-      function applyColVis() {
-        Object.entries(COL_MAP).forEach(([k, idx]) => {
-          const show = visibleCols[k];
-          const th = document.querySelectorAll("#thead th")[idx];
-          if (th) th.style.display = show ? "" : "none";
-          document.querySelectorAll(`#tbody td:nth-child(${idx + 1})`)
-            .forEach((td) => (td.style.display = show ? "" : "none"));
-        });
-        const ptSh = visibleCols.profit;
-        const ptH = document.querySelectorAll("#thead th")[14];
-        if (ptH) ptH.style.display = ptSh ? "" : "none";
-        document.querySelectorAll("#tbody td:nth-child(15)")
-          .forEach((td) => (td.style.display = ptSh ? "" : "none"));
-      }
-
-      function sortBy(n) {
-        if (sortCol === n) sortAsc = !sortAsc;
-        else {
-          sortCol = n;
-          sortAsc = n === 1 ? false : true;
-        }
-        render();
-      }
-
-      /* === PANELS === */
-      function openPanel(id) {
-        closeAll();
-        document.getElementById("ov-" + id).classList.add("open");
-        if (id === "managePanel") renderCoinList();
-        if (id === "alertPanel") {
-          renderAlertList();
-          updateNotifStatus();
-        }
-        if (id === "settingsPanel") {
-          applySettingsUI();
-          updateNotifStatus();
-        }
-        if (id === "moversPanel") {
-          if (!Object.keys(allTickers).length) refreshMovers();
-          else renderMovers();
+        if (hit) {
+          a.triggered = true;
+          a.lastTriggeredAt = now;
+          changed = true;
+          emitTradeAlert({
+            fullSym: c.fullSym,
+            kind: "price",
+            styleClass: "price",
+            title: `🔔 Price Alert: ${c.sym}`,
+            body: `${c.sym} hit ${a.cond} ${a.val} — Now ${fmtPrice(c.price)} (${pctStr(c.change24h)})`,
+          });
         }
       }
+      return changed;
+    }
 
-      function closeAll() {
-        document.querySelectorAll(".overlay").forEach((o) => o.classList.remove("open"));
+    function checkAlerts() {
+      let changed = false;
+      Object.values(coinData).forEach((c) => {
+        if (checkSingleSymbolPriceAlerts(c)) changed = true;
+      });
+      if (changed) {
+        save();
+        renderAlertList();
+      }
+      updateAlertDot();
+    }
+
+    function updateAlertDot() {
+      const hasActive = priceAlerts.some((a) => !a.triggered || a.repeat);
+      document.getElementById("alertDot").style.display = hasActive ? "block" : "none";
+    }
+
+    /* === OPPORTUNITY SCANNER (BACKGROUND + COOLDOWNS + HOT PROMOTION) === */
+    function runScanner(isManual = true) {
+      const el = document.getElementById("scanResults");
+      const all = Object.values(coinData).filter((c) => myCoins.includes(c.fullSym));
+      if (!all.length) {
+        if (el) el.innerHTML = '<div style="text-align:center;padding:20px;color:var(--dim);font-size:12px">No data loaded.<br><small>Hit <strong>Refresh</strong> first.</small></div>';
+        return;
       }
 
-      document.addEventListener("keydown", (e) => {
-        if (e.key === "Escape") closeAll();
+      const hits = [];
+      all.forEach((c) => {
+        let best = null;
+        for (const arch of SCAN_ARCHETYPES) {
+          if (!arch.test(c)) continue;
+          if (!meetsMinTier(c, arch.minTier)) continue;
+          const tier = getRiskTier(c);
+          const weighted = arch.score(c) * (RISK_TIERS[tier].rank / 3);
+          if (!best || weighted > best.score) {
+            best = { coin: c, score: weighted, archetype: arch, riskTier: tier };
+          }
+        }
+        if (best) hits.push(best);
       });
 
-      /* === SCANNER === */
-      function runScanner() {
-        const el = document.getElementById("scanResults");
-        const all = Object.values(coinData);
-        if (!all.length) {
-          el.innerHTML = '<div style="text-align:center;padding:20px;color:var(--dim);font-size:12px">No data loaded.<br><small>Hit <strong>Refresh</strong> first.</small></div>';
-          return;
+      hits.sort((a, b) => b.score - a.score);
+      rebuildHotSymbols(hits);
+
+      // Fire notifications on new archetype transitions or major score jumps after cooldown
+      const now = Date.now();
+      for (const h of hits.slice(0, 6)) {
+        const fullSym = h.coin.fullSym;
+        const prev = alertCooldownMap[fullSym];
+        const isNewArchetype = !prev || prev.archetype !== h.archetype.name;
+        const cooldownExpired = !prev || (now - prev.ts >= ALERT_COOLDOWN_MS);
+        const scoreSurged = prev && (h.score - prev.score >= 12);
+
+        if (!isManual && ((isNewArchetype && cooldownExpired) || (cooldownExpired && h.score >= 18) || scoreSurged)) {
+          alertCooldownMap[fullSym] = {
+            archetype: h.archetype.name,
+            ts: now,
+            score: h.score,
+          };
+          const icon = h.archetype.tag === "LONG" ? "🟢" : "🔴";
+          const oiTxt = h.coin.oiDelta != null ? ` | OI Δ ${pctStr(h.coin.oiDelta)}` : "";
+          emitTradeAlert({
+            fullSym,
+            kind: "setup",
+            styleClass: h.archetype.tag === "LONG" ? "long" : "short",
+            title: `${icon} ${h.archetype.name}: ${h.coin.sym} (${h.riskTier})`,
+            body: `${fmtPrice(h.coin.price)} · 24h ${pctStr(h.coin.change24h)} · Vol Δ +${(h.coin.volChange || 0).toFixed(0)}%${oiTxt}`,
+          });
         }
-        all.forEach((c) => {
-          if (c.volChange === undefined) c.volChange = 0;
-          if (c.vsAvg === undefined) c.vsAvg = 0;
-        });
+      }
 
-        const coinScores = new Map();
-        all.forEach((c) => {
-          let best = null;
-          for (const strat of SCAN_STRATEGIES) {
-            let match = true;
-            if (strat.drop < 0) { if (!(c.change24h <= strat.drop)) match = false; }
-            else { if (!(c.change24h >= strat.drop)) match = false; }
-            if (!(c.volChange >= strat.vol)) match = false;
-            if (strat.vsAvg < 0) { if (!(c.vsAvg <= strat.vsAvg)) match = false; }
-            else { if (!(c.vsAvg >= strat.vsAvg)) match = false; }
-            if (match) {
-              const score = Math.abs(c.change24h) * 0.4 + (c.volChange / 100) * 0.3 + Math.abs(c.vsAvg) * 0.3;
-              if (!best || score > best.score)
-                best = { coin: c, score, strategyName: strat.name, tag: strat.tag };
-            }
-          }
-          if (best) coinScores.set(c.sym, best);
-        });
+      lastScanHits = hits.map((h) => ({ sym: h.coin.sym, tag: h.archetype.tag, name: h.archetype.name }));
+      save();
+      render();
 
-        const hits = Array.from(coinScores.values()).sort((a, b) => b.score - a.score);
+      const scanDot = document.getElementById("scanDot");
+      if (scanDot) scanDot.style.display = hits.length ? "block" : "none";
+      if (!el) return;
 
-        if (notifEnabled && Notification.permission === "granted") {
-          const newSyms = hits.filter((h) => !lastScanHits.some((l) => l.sym === h.coin.sym && l.tag === h.tag));
-          if (newSyms.length > 0) {
-            const names = newSyms.map((h) => h.coin.sym).slice(0, 5).join(", ");
-            new Notification(`Scanner found ${newSyms.length} new opportunities`, {
-              body: names + (newSyms.length > 5 ? " and more" : ""),
-            });
-          }
-        }
-        lastScanHits = hits.map((h) => ({ sym: h.coin.sym, tag: h.tag }));
-        save();
+      if (!hits.length) {
+        el.innerHTML = '<div style="text-align:center;padding:14px;color:var(--dim);font-size:12px">No setups match current archetypes.<br><small>Thin-OI coins are gated out — try loading Top 50 Movers.</small></div>';
+        return;
+      }
 
-        document.getElementById("scanDot").style.display = hits.length ? "block" : "none";
-        if (!hits.length) {
-          el.innerHTML = '<div style="text-align:center;padding:14px;color:var(--dim);font-size:12px">No coins match any strategy.<br><small>Try adding more coins or wait for market moves.</small></div>';
-          return;
-        }
-
-        el.innerHTML =
-          `<div style="font-size:11px;color:var(--dim);margin-bottom:8px">${hits.length} opportunities found</div>` +
-          hits.map((h) => {
-            const c = h.coin;
-            const scoreColor = h.score > 15 ? "#da3633" : h.score > 8 ? "#e3b341" : "#26a641";
-            const tagClass = h.tag === "LONG" ? "tag-long" : "tag-short";
-            const binanceUrl = FUTURES_TRADE_URL(c.fullSym);
-            return `<div class="scan-card">
-        <div class="sc-header">
-          <a class="sc-sym" href="${binanceUrl}" target="_blank" onclick="event.stopPropagation()">${c.sym}</a>
-          <span style="display:flex;gap:4px;align-items:center">
-            <span class="suggestion-tag ${tagClass}">${h.strategyName}</span>
-            <span class="sc-score" style="color:${scoreColor}">Score ${h.score.toFixed(1)}</span>
-          </span>
-        </div>
-        <div class="sc-grid">
-          <div><div style="color:var(--dim)">24h</div><div class="sc-val ${c.change24h < 0 ? "neg" : "pos"}">${pctStr(c.change24h)}</div></div>
-          <div><div style="color:var(--dim)">Vol Spike</div><div class="sc-val" style="color:#e3b341">+${(c.volChange || 0).toFixed(0)}%</div></div>
-          <div><div style="color:var(--dim)">vs Avg</div><div class="sc-val ${c.vsAvg < 0 ? "neg" : "pos"}">${pctStr(c.vsAvg)}</div></div>
-        </div>
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;padding-top:6px;border-top:1px solid var(--border)">
-          <span style="font-size:11px;color:var(--dim)">${fmtPrice(c.price)}</span>
-          <div style="display:flex;gap:4px">
-            <button class="btn btn-sm" onclick="toggleStar('${c.fullSym}',event);runScanner()">${favorites.includes(c.fullSym) ? "★ Watching" : "☆ Watch"}</button>
-            <button class="btn btn-green btn-sm" onclick="closeAll();openSym='${c.sym}';render()">Buy</button>
+      const scanTime = DateTime.now().toFormat("HH:mm:ss");
+      el.innerHTML = `
+        <div style="font-size:11px;color:var(--dim);margin-bottom:8px">
+          ${hits.length} match${hits.length === 1 ? "" : "es"} · scanned ${scanTime} (${isManual ? "Manual" : "Auto"})
+          <div style="font-size:10px;margin-top:3px">
+            Tier: <span style="color:#26a641">● LIQUID</span> · <span style="color:#e3b341">● MODERATE</span> · <span style="color:#da3633">● THIN (gated)</span>
           </div>
-        </div>
-      </div>`;
-          }).join("");
+        </div>` + hits.map(renderScanCard).join("");
+    }
+
+    function renderScanCard(h) {
+      const c = h.coin;
+      const arch = h.archetype;
+      const tier = RISK_TIERS[h.riskTier];
+      const tagClass = arch.tag === "LONG" ? "tag-long" : "tag-short";
+      const binanceUrl = FUTURES_TRADE_URL(c.fullSym);
+      const oiStr = c.openInterest != null ? fmtVol(c.openInterest) : "—";
+      const oiD = (c.oiDelta != null && isFinite(c.oiDelta))
+        ? `<span class="${pctClass(c.oiDelta)}">${pctStr(c.oiDelta)}</span>`
+        : '<span class="zero">—</span>';
+      const fr = (c.fundingRate != null && isFinite(c.fundingRate))
+        ? `<span class="${c.fundingRate > 0 ? "pos" : c.fundingRate < 0 ? "neg" : "zero"}">${(c.fundingRate * 100).toFixed(4)}%</span>`
+        : '<span class="zero">—</span>';
+
+      return `
+        <div class="scan-card" style="border-left:3px solid ${arch.color}">
+          <div class="sc-header">
+            <a class="sc-sym" href="${binanceUrl}" target="_blank" onclick="event.stopPropagation()">${c.sym}</a>
+            <span style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;justify-content:flex-end">
+              <span class="suggestion-tag ${tagClass}">${arch.name}</span>
+              <span class="sc-score">Score ${h.score.toFixed(1)}</span>
+              <span style="font-size:9px;font-weight:700;padding:2px 6px;border-radius:3px;background:${tier.color}22;color:${tier.color};letter-spacing:0.04em">${tier.label}</span>
+            </span>
+          </div>
+          <div class="sc-grid">
+            <div><div style="color:var(--dim)">24h</div><div class="sc-val ${c.change24h < 0 ? "neg" : "pos"}">${pctStr(c.change24h)}</div></div>
+            <div><div style="color:var(--dim)">Vol Spike</div><div class="sc-val" style="color:#e3b341">${c.volChange >= 0 ? "+" : ""}${(c.volChange || 0).toFixed(0)}%</div></div>
+            <div><div style="color:var(--dim)">vs Avg</div><div class="sc-val ${c.vsAvg < 0 ? "neg" : "pos"}">${pctStr(c.vsAvg)}</div></div>
+          </div>
+          <div class="sc-grid" style="margin-top:4px;border-top:1px solid var(--border);padding-top:6px">
+            <div><div style="color:var(--dim)">OI</div><div class="sc-val">${oiStr}</div></div>
+            <div><div style="color:var(--dim)">OI Δ</div><div class="sc-val">${oiD}</div></div>
+            <div><div style="color:var(--dim)">Funding</div><div class="sc-val">${fr}</div></div>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;padding-top:6px;border-top:1px solid var(--border)">
+            <span style="font-size:11px;color:var(--dim)">${fmtPrice(c.price)}</span>
+            <div style="display:flex;gap:4px">
+              <button class="btn btn-sm" onclick="toggleStar('${c.fullSym}',event);runScanner(true)">${favorites.includes(c.fullSym) ? "★ Watching" : "☆ Watch"}</button>
+              <button class="btn btn-green btn-sm" onclick="focusAndOpenSymbol('${c.fullSym}')">Open Row</button>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    /* === TABLE RENDERING, SORTING & POSITION TRACKER === */
+    function calcPnL(pos, curPrice) {
+      if (!pos || !pos.entry || !pos.size) return 0;
+      const diff = pos.side === "SHORT" ? (pos.entry - curPrice) : (curPrice - pos.entry);
+      return diff * pos.size;
+    }
+
+    function toggleStar(fullSym, e) {
+      if (e) e.stopPropagation();
+      const idx = favorites.indexOf(fullSym);
+      if (idx >= 0) favorites.splice(idx, 1);
+      else favorites.push(fullSym);
+      rebuildHotSymbols();
+      save();
+      render();
+    }
+
+    function toggleFavFilter() {
+      showFavOnly = !showFavOnly;
+      document.getElementById("btnFav").classList.toggle("btn-gold", showFavOnly);
+      render();
+    }
+
+    function sortBy(colIdx) {
+      if (sortCol === colIdx) sortAsc = !sortAsc;
+      else { sortCol = colIdx; sortAsc = false; }
+      render();
+    }
+
+    function buildColToggles() {
+      const wrap = document.getElementById("colToggles");
+      wrap.innerHTML = Object.entries(COL_LABELS).map(([key, label]) => `
+        <label class="col-toggle">
+          <input type="checkbox" ${visibleCols[key] ? "checked" : ""} onchange="visibleCols['${key}']=this.checked;save();render()" />
+          ${label}
+        </label>`).join("");
+    }
+
+    function applyColVisibility() {
+      const ths = document.querySelectorAll("#thead th");
+      Object.entries(COL_MAP).forEach(([key, idx]) => {
+        if (ths[idx]) ths[idx].style.display = visibleCols[key] ? "" : "none";
+      });
+      if (ths[14]) ths[14].style.display = visibleCols.profit ? "" : "none";
+    }
+
+    function savePosition(shortSym) {
+      const side = document.getElementById(`pos-side-${shortSym}`).value;
+      const entry = parseFloat(document.getElementById(`pos-entry-${shortSym}`).value);
+      const size = parseFloat(document.getElementById(`pos-size-${shortSym}`).value);
+      if (isNaN(entry) || isNaN(size) || size <= 0) return alert("Enter valid entry price and position size.");
+      positions[shortSym] = { side, entry, size };
+      rebuildHotSymbols();
+      save();
+      render();
+    }
+
+    function clearPosition(shortSym) {
+      delete positions[shortSym];
+      rebuildHotSymbols();
+      save();
+      render();
+    }
+
+    function render() {
+      applyColVisibility();
+      const tbody = document.getElementById("tbody");
+      const query = document.getElementById("search").value.trim().toUpperCase();
+
+      let rows = myCoins.map((fullSym) => coinData[fullSym] || { sym: fullSym.replace("USDT", ""), fullSym });
+      if (showFavOnly) rows = rows.filter((c) => favorites.includes(c.fullSym));
+      if (query) rows = rows.filter((c) => c.sym.includes(query) || c.fullSym.includes(query));
+      rows = rows.filter(matchesActiveChips);
+      updateChipBadge(rows.length);
+
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="${TOTAL_COLS}"><div class="empty-state">No coins match current filters. Click <strong>Manage</strong> or <strong>Clear All</strong>.</div></td></tr>`;
+        return;
       }
 
-      /* === EXPORT / IMPORT === */
-      function exportData() {
-        const blob = new Blob([localStorage.getItem(CACHE_KEY)], { type: "application/json" });
-        const a = document.createElement("a");
-        a.href = URL.createObjectURL(blob);
-        a.download = "futures_tracker_backup.json";
-        a.click();
-      }
+      const key = COL_KEYS[sortCol] || "change24h";
+      rows.sort((a, b) => {
+        const av = a[key];
+        const bv = b[key];
+        if (typeof av === "string" || typeof bv === "string") {
+          return sortAsc ? String(av || "").localeCompare(String(bv || "")) : String(bv || "").localeCompare(String(av || ""));
+        }
+        const na = av == null || isNaN(av) ? -Infinity : av;
+        const nb = bv == null || isNaN(bv) ? -Infinity : bv;
+        return sortAsc ? na - nb : nb - na;
+      });
 
-      function importData(input) {
-        if (!input.files || !input.files[0]) return;
-        const r = new FileReader();
-        r.onload = (e) => {
-          try {
-            const j = JSON.parse(e.target.result);
-            if (j.coinData && j.myCoins) {
-              localStorage.setItem(CACHE_KEY, JSON.stringify(j));
-              location.reload();
-            } else alert("Invalid backup file.");
-          } catch {
-            alert("Could not parse file.");
-          }
-        };
-        r.readAsText(input.files[0]);
-      }
+      const hide = (k) => (visibleCols[k] ? "" : 'style="display:none"');
 
-      /* === AUTO-BOOTSTRAP === */
-      async function autoBootstrap() {
-        document.getElementById("statusText").textContent = "Fetching market data…";
+      tbody.innerHTML = rows.map((c) => {
+        const isFav = favorites.includes(c.fullSym);
+        const isHot = hotSymbols.has(c.fullSym);
+        const pos = positions[c.sym];
+        const pnl = pos && c.price ? calcPnL(pos, c.price) : null;
+        const isOpen = openSym === c.sym;
+
+        let rowHtml = `
+          <tr class="data-row" data-fullsym="${c.fullSym}" onclick="openSym = (openSym === '${c.sym}' ? null : '${c.sym}'); render();">
+            <td>
+              <div class="sym-cell">
+                <button class="star-btn${isFav ? " on" : ""}" onclick="toggleStar('${c.fullSym}', event)">${isFav ? "★" : "☆"}</button>
+                <a class="sym-link" href="${FUTURES_TRADE_URL(c.fullSym)}" target="_blank" onclick="event.stopPropagation()">${c.sym}</a>
+                ${isHot ? '<span class="hot-pill" title="1m Hot Stream">HOT</span>' : ""}
+              </div>
+            </td>
+            <td data-cell="vsavg" ${hide("changes")} class="${pctClass(c.vsAvg)}">${pctStr(c.vsAvg)}</td>
+            <td data-cell="volchg" ${hide("volchange")} class="${pctClass(c.volChange)}">${pctStr(c.volChange, 0)}</td>
+            <td data-cell="24h" ${hide("24h")} class="${pctClass(c.change24h)}">${pctStr(c.change24h)}</td>
+            <td ${hide("7d")} class="${pctClass(c.change7d)}">${pctStr(c.change7d)}</td>
+            <td ${hide("30d")} class="${pctClass(c.change30d)}">${pctStr(c.change30d)}</td>
+            <td data-cell="price" ${hide("price")}>${fmtPrice(c.price)}</td>
+            <td ${hide("avg")}>${fmtPrice(c.avgPrice)}</td>
+            <td ${hide("high")}>${fmtPrice(c.avgHigh)}</td>
+            <td ${hide("low")}>${fmtPrice(c.avgLow)}</td>
+            <td data-cell="vol" ${hide("volume")}>${fmtVol(c.volume24h)}</td>
+            <td ${hide("oi")}>${c.openInterest != null ? fmtVol(c.openInterest) : "—"}</td>
+            <td ${hide("oidelta")} class="${pctClass(c.oiDelta)}">${pctStr(c.oiDelta)}</td>
+            <td ${hide("funding")} class="${c.fundingRate > 0 ? "pos" : c.fundingRate < 0 ? "neg" : "zero"}">${c.fundingRate != null ? (c.fundingRate * 100).toFixed(4) + "%" : "—"}</td>
+            <td data-cell="pnl" ${hide("profit")} class="${pnl == null ? "zero" : pnl >= 0 ? "pos" : "neg"}">${pnl == null ? "—" : (pnl >= 0 ? "+" : "") + "$" + pnl.toFixed(2)}</td>
+          </tr>`;
+
+        if (isOpen) {
+          rowHtml += `
+            <tr class="expand-row">
+              <td colspan="${TOTAL_COLS}">
+                <div class="expand-inner" onclick="event.stopPropagation()">
+                  <h4>${c.sym} — Position &amp; Quick Actions</h4>
+                  <div class="pos-grid">
+                    <div class="pos-field">
+                      <label>Side</label>
+                      <select id="pos-side-${c.sym}">
+                        <option value="LONG" ${pos?.side === "LONG" ? "selected" : ""}>LONG</option>
+                        <option value="SHORT" ${pos?.side === "SHORT" ? "selected" : ""}>SHORT</option>
+                      </select>
+                    </div>
+                    <div class="pos-field">
+                      <label>Entry Price</label>
+                      <input type="number" step="any" id="pos-entry-${c.sym}" value="${pos?.entry || c.price || ""}" />
+                    </div>
+                    <div class="pos-field">
+                      <label>Position Size (Coins)</label>
+                      <input type="number" step="any" id="pos-size-${c.sym}" value="${pos?.size || ""}" placeholder="e.g. 10" />
+                    </div>
+                    <div class="pos-field">
+                      <label>Live Mark / Tier</label>
+                      <input type="text" readonly value="${fmtPrice(c.price)} · ${getRiskTier(c)}" />
+                    </div>
+                  </div>
+                  <div class="pos-actions">
+                    <button class="btn btn-green btn-sm" onclick="savePosition('${c.sym}')">Save Position</button>
+                    ${pos ? `<button class="btn btn-red btn-sm" onclick="clearPosition('${c.sym}')">Clear Position</button>` : ""}
+                    <a class="btn btn-accent btn-sm" href="${FUTURES_TRADE_URL(c.fullSym)}" target="_blank">Open on Binance Futures ↗</a>
+                    <button class="btn btn-sm" onclick="openSym=null;render()">Close</button>
+                  </div>
+                </div>
+              </td>
+            </tr>`;
+        }
+        return rowHtml;
+      }).join("");
+    }
+
+    /* === COIN LIST & PANELS === */
+    function renderCoinList() {
+      document.getElementById("coinCount").textContent = myCoins.length;
+      const el = document.getElementById("coinList");
+      el.innerHTML = myCoins.map((sym) => `
+        <div class="coin-item">
+          <span>${sym}</span>
+          <button class="btn btn-red btn-sm" onclick="removeCoin('${sym}')">✕</button>
+        </div>`).join("");
+    }
+
+    function addCoin() {
+      let sym = document.getElementById("newSymbol").value.trim().toUpperCase();
+      if (!sym) return;
+      if (!sym.endsWith("USDT")) sym += "USDT";
+      if (!myCoins.includes(sym)) {
+        myCoins.push(sym);
+        save(); renderCoinList(); render(); refreshData([sym], false);
+      }
+      document.getElementById("newSymbol").value = "";
+    }
+
+    function removeCoin(sym) {
+      myCoins = myCoins.filter((s) => s !== sym);
+      favorites = favorites.filter((s) => s !== sym);
+      hotSymbols.delete(sym);
+      delete coinData[sym];
+      save(); renderCoinList(); render();
+    }
+
+    function addStrategy() {
+      const key = document.getElementById("strategyPick").value;
+      const list = STRATEGY_PACKS[key] || [];
+      const added = list.filter((s) => !myCoins.includes(s));
+      if (!added.length) return;
+      myCoins.push(...added);
+      save(); renderCoinList(); render(); refreshData(added, false);
+    }
+
+    function bulkAdd() {
+      const raw = document.getElementById("bulkSymbols").value;
+      const items = raw.split(/[\s,]+/).map((s) => s.trim().toUpperCase()).filter(Boolean)
+        .map((s) => (s.endsWith("USDT") ? s : s + "USDT"));
+      const added = [...new Set(items)].filter((s) => !myCoins.includes(s));
+      if (!added.length) return;
+      myCoins.push(...added);
+      document.getElementById("bulkSymbols").value = "";
+      save(); renderCoinList(); render(); refreshData(added, false);
+    }
+
+    function openPanel(id) {
+      closeAll();
+      const ov = document.getElementById("ov-" + id);
+      if (ov) ov.classList.add("open");
+      if (id === "moversPanel") renderMovers();
+      if (id === "scannerPanel") runScanner(true);
+    }
+
+    function closeAll() {
+      document.querySelectorAll(".overlay").forEach((el) => el.classList.remove("open"));
+    }
+
+    function exportData() {
+      const blob = new Blob([localStorage.getItem(CACHE_KEY) || "{}"], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "futures_tracker_backup.json";
+      a.click();
+    }
+
+    function importData(input) {
+      const file = input.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
         try {
-          const arr = await fetchAllTickers();
-          allTickers = Object.fromEntries(arr.map((t) => [t.symbol, t]));
-          allTickersTime = Date.now();
-
-          const { gainers, losers } = getTopMovers(25, 25);
-          const picks = [...gainers, ...losers].map((t) => t.symbol);
-          myCoins = [...new Set(picks)];
-          save();
-          renderCoinList();
-          render();
-          refreshData(null);
-        } catch (e) {
-          console.error(e);
-          document.getElementById("statusText").textContent = "Error — click Refresh";
-          document.getElementById("tbody").innerHTML =
-            '<tr class="loading-row"><td colspan="15"><div class="empty-state">Failed to fetch futures market data.<br>Check your connection and hit <strong>Refresh</strong>.</div></td></tr>';
+          JSON.parse(reader.result);
+          localStorage.setItem(CACHE_KEY, reader.result);
+          load();
+          closeAll();
+        } catch (_) {
+          alert("Invalid backup JSON file.");
         }
-      }
-
-      /* === INIT === */
-      window.onload = async () => {
-        load();
-        if (!myCoins.length) {
-          await autoBootstrap();
-        } else {
-          render();
-          if (!Object.keys(coinData).length) refreshData(null);
-        }
-        if (autoRefreshEnabled) startTimers();
       };
-    </script>
-  </body>
+      reader.readAsText(file);
+    }
+
+    load();
+  </script>
+</body>
 </html>
