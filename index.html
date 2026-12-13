@@ -171,7 +171,6 @@
     }
     .pos-field input:focus, .pos-field select:focus { outline: none; border-color: var(--accent); }
     .pos-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
-    .pos-msg { font-size: 12px; margin: 8px 0; }
     .overlay {
       display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.65);
       z-index: 200; align-items: flex-start; justify-content: flex-end; padding: 52px 12px 12px;
@@ -254,6 +253,7 @@
     }
     .tag-long { background: rgba(38, 166, 65, 0.15); color: #26a641; }
     .tag-short { background: rgba(218, 54, 51, 0.15); color: #da3633; }
+    .tag-dryup { background: rgba(227, 179, 65, 0.16); color: #e3b341; }
     .mover-row {
       display: flex; align-items: center; gap: 6px; padding: 6px 0;
       border-bottom: 1px solid var(--border); font-size: 12px;
@@ -332,7 +332,8 @@
         <button class="chip" id="chip-abovehigh" onclick="toggleChip('abovehigh')" title="Price > Avg High • Vol Δ ≥50%">Above Avg High</button>
         <button class="chip" id="chip-belowlow" onclick="toggleChip('belowlow')" title="Price < Avg Low • 7d <0 • Vol ≥$2M">Below Avg Low</button>
         <button class="chip" id="chip-trend" onclick="toggleChip('trend')" title="24h >0 • 7d ≥+15% • vsAvg >0 • Vol ≥$10M">Trend + Liquidity</button>
-        <button class="chip" id="chip-freshlong" onclick="toggleChip('freshlong')" title="Vol Δ ≥100% • OI Δ ≥+5% • 24h ≥+3%">Vol ↑ + OI ↑</button>
+        <button class="chip" id="chip-freshlong" onclick="toggleChip('freshlong')" title="Vol Δ ≥100% • 24h OI Δ ≥+5% • 1h OI Δ >0 • 24h ≥+3%">Vol ↑ + OI ↑</button>
+        <button class="chip" id="chip-oidryup" onclick="toggleChip('oidryup')" title="24h OI Δ ≥+8% • 1h or 15m OI Δ ≤-1.5% (Momentum stalling/closing)">OI Dry-Up ⚠️</button>
         <button class="chip" id="chip-squeeze" onclick="toggleChip('squeeze')" title="Vol Δ ≥150% • |Funding| ≥0.03%">Extreme Funding</button>
         <button class="chip chip-clear" onclick="clearChips()">✕ Clear All</button>
         <span class="chip-badge hidden" id="chipBadge">0 matches</span>
@@ -354,13 +355,15 @@
               <th onclick="sortBy(9)" data-label="Avg Low">Avg Low</th>
               <th onclick="sortBy(10)" data-label="24h Vol">24h Vol</th>
               <th onclick="sortBy(11)" data-label="OI">OI</th>
-              <th onclick="sortBy(12)" data-label="OI Δ">OI Δ</th>
-              <th onclick="sortBy(13)" data-label="Funding">Funding</th>
+              <th onclick="sortBy(12)" data-label="OI Δ (24h)">OI Δ (24h)</th>
+              <th onclick="sortBy(13)" data-label="OI Δ (1h)">OI Δ (1h)</th>
+              <th onclick="sortBy(14)" data-label="OI Δ (15m)">OI Δ (15m)</th>
+              <th onclick="sortBy(15)" data-label="Funding">Funding</th>
               <th data-label="Profit">Profit</th>
             </tr>
           </thead>
           <tbody id="tbody">
-            <tr class="loading-row"><td colspan="15">Loading…</td></tr>
+            <tr class="loading-row"><td colspan="17">Loading…</td></tr>
           </tbody>
         </table>
       </div>
@@ -429,7 +432,7 @@
   <!-- ALERTS -->
   <div class="overlay" id="ov-alertPanel" onclick="if (event.target === this) closeAll();">
     <div class="panel" id="alertPanel">
-      <h3>Price & Setup Alerts</h3>
+      <h3>Price &amp; Setup Alerts</h3>
       <div class="panel-section">New manual alert (checked live via WebSocket)</div>
       <input type="text" id="alertSym" placeholder="Symbol (e.g. BTC)" style="text-transform: uppercase" />
       <select id="alertCond">
@@ -459,7 +462,7 @@
     <div class="panel" id="scannerPanel" style="width: 450px">
       <h3>🔍 Opportunity Scan</h3>
       <p style="font-size: 11px; color: var(--dim); margin-bottom: 10px">
-        Runs <strong>7 setup archetypes</strong> (Dip Reversal, Panic Reversal, Momentum Long, Breakout Long, Overextended Fade, Squeeze Watch, Weakness Short) with liquidity tier gating. Also runs automatically in the background every 1m on Hot symbols and every 15m across all symbols.
+        Runs <strong>7 setup archetypes</strong> using 24h, 1h, and 15m Open Interest Δ to distinguish fresh positioning from momentum dry-ups.
       </p>
       <div style="display: flex; gap: 6px; margin-bottom: 12px">
         <button class="btn btn-green" style="flex: 2; justify-content: center" onclick="runScanner(true)">Run Scan Now</button>
@@ -489,7 +492,7 @@
   <div class="overlay" id="ov-settingsPanel" onclick="if (event.target === this) closeAll();">
     <div class="panel" id="settingsPanel">
       <h3>Settings</h3>
-      <div class="panel-section">Tiered Refresh & Background Engine</div>
+      <div class="panel-section">Tiered Refresh &amp; Background Engine</div>
       <div class="toggle-row">
         <span>Enable tiered auto-refresh</span>
         <div class="toggle-switch" id="toggleAutoRefresh" onclick="toggleAutoRefresh()"></div>
@@ -547,13 +550,13 @@
     const FUTURES_TRADE_URL = (sym) => `https://www.binance.com/en/futures/${sym}`;
     const VIA_PROXY = (url) => `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`;
 
-    const CACHE_KEY = "tracker_futures_v3";
-    const ALERT_COOLDOWN_MS = 20 * 60 * 1000; // 20-minute per-symbol/archetype cooldown
+    const CACHE_KEY = "tracker_futures_v4";
+    const ALERT_COOLDOWN_MS = 20 * 60 * 1000;
     const MAX_HOT_SYMBOLS = 15;
 
     let coinData = {};
     let positions = {};
-    let myCoins = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "SUIUSDT", "DOGEUSDT", "XRPUSDT", "PEPEUSDT", "AVAXUSDT"];
+    let myCoins = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "SUIUSDT", "DOGEUSDT", "XRPUSDT", "1000PEPEUSDT", "AVAXUSDT"];
     let favorites = ["BTCUSDT", "ETHUSDT", "SOLUSDT"];
     let priceAlerts = [];
     let notifEnabled = false;
@@ -567,7 +570,8 @@
     let visibleCols = {
       changes: true, volchange: true, "24h": true, "7d": true, "30d": true,
       price: true, avg: true, high: true, low: true, volume: true,
-      oi: true, oidelta: true, funding: true, profit: true,
+      oi: true, oidelta: true, oidelta1h: true, oidelta15m: true,
+      funding: true, profit: true,
     };
     let settings = { avgDays: 35, refreshMin: 15, watchRefreshMin: 1 };
 
@@ -575,13 +579,12 @@
     let hotTimer = null;
     let openSym = null;
     let lastScanHits = [];
-    let alertCooldownMap = {}; // sym -> { archetype, ts, score }
+    let alertCooldownMap = {};
     let hotSymbols = new Set();
     let activeChips = new Set();
     let allTickers = {};
     let allTickersTime = 0;
 
-    // Live WebSocket & Web Audio state
     let wsConn = null;
     let wsConnected = false;
     let wsReconnectDelay = 1500;
@@ -614,13 +617,29 @@
       return vals.every((v) => typeof v === "number" && isFinite(v));
     }
 
+    function isOiDryingUp(c) {
+      if (!allNum(c.oiDelta) || c.oiDelta < 8) return false;
+      const h1Drop = allNum(c.oiDelta1h) && c.oiDelta1h <= -1.5;
+      const m15Drop = allNum(c.oiDelta15m) && c.oiDelta15m <= -1.0;
+      return h1Drop || m15Drop;
+    }
+
     const STRATEGY_FILTERS = {
       volsurge: { label: "Vol Surge ↑", test: (c) => allNum(c.volChange, c.change24h, c.volume24h) && c.volChange >= 150 && c.change24h >= 5 && c.volume24h >= 5e6 },
       dipvol: { label: "Dip + Vol Spike", test: (c) => allNum(c.volChange, c.change24h, c.volume24h) && c.volChange >= 200 && c.change24h <= -5 && c.volume24h >= 5e6 },
       abovehigh: { label: "Above Avg High", test: (c) => allNum(c.price, c.avgHigh, c.volChange) && c.price > c.avgHigh && c.volChange >= 50 },
       belowlow: { label: "Below Avg Low", test: (c) => allNum(c.price, c.avgLow, c.change7d, c.volume24h) && c.price < c.avgLow && c.change7d < 0 && c.volume24h >= 2e6 },
       trend: { label: "Trend + Liquidity", test: (c) => allNum(c.change24h, c.change7d, c.vsAvg, c.volume24h) && c.change24h > 0 && c.change7d >= 15 && c.vsAvg > 0 && c.volume24h >= 1e7 },
-      freshlong: { label: "Vol ↑ + OI ↑", test: (c) => allNum(c.volChange, c.oiDelta, c.change24h) && c.volChange >= 100 && c.oiDelta >= 5 && c.change24h >= 3 },
+      freshlong: {
+        label: "Vol ↑ + OI ↑",
+        test: (c) => allNum(c.volChange, c.oiDelta, c.change24h)
+          && c.volChange >= 100 && c.oiDelta >= 5 && c.change24h >= 3
+          && (!allNum(c.oiDelta1h) || c.oiDelta1h > 0),
+      },
+      oidryup: {
+        label: "OI Dry-Up ⚠️",
+        test: (c) => isOiDryingUp(c),
+      },
       squeeze: { label: "Extreme Funding", test: (c) => allNum(c.volChange, c.fundingRate) && c.volChange >= 150 && Math.abs(c.fundingRate) >= 0.0003 },
     };
 
@@ -637,8 +656,11 @@
       },
       {
         name: "MOMENTUM LONG", tag: "LONG", color: "#26a641", minTier: "LIQUID",
-        test: (c) => allNum(c.change24h, c.volChange, c.oiDelta) && c.change24h >= 3 && c.volChange >= 80 && c.oiDelta >= 5 && (c.fundingRate == null || c.fundingRate < 0.0005),
-        score: (c) => c.change24h * 0.4 + (c.volChange / 100) * 0.3 + c.oiDelta * 0.3,
+        test: (c) => allNum(c.change24h, c.volChange, c.oiDelta)
+          && c.change24h >= 3 && c.volChange >= 80 && c.oiDelta >= 5
+          && (!allNum(c.oiDelta1h) || c.oiDelta1h > -0.5)
+          && (c.fundingRate == null || c.fundingRate < 0.0005),
+        score: (c) => c.change24h * 0.4 + (c.volChange / 100) * 0.3 + c.oiDelta * 0.3 + (allNum(c.oiDelta1h) ? Math.max(0, c.oiDelta1h) * 0.5 : 0),
       },
       {
         name: "BREAKOUT LONG", tag: "LONG", color: "#26a641", minTier: "LIQUID",
@@ -648,7 +670,7 @@
       {
         name: "OVEREXTENDED FADE", tag: "SHORT", color: "#da3633", minTier: "LIQUID",
         test: (c) => allNum(c.change24h, c.vsAvg, c.volChange) && c.change24h >= 8 && c.vsAvg >= 10 && c.volChange >= 100,
-        score: (c) => c.change24h * 0.4 + Math.abs(c.vsAvg) * 0.3 + (c.volChange / 100) * 0.3,
+        score: (c) => c.change24h * 0.4 + Math.abs(c.vsAvg) * 0.3 + (c.volChange / 100) * 0.3 + (isOiDryingUp(c) ? 4 : 0),
       },
       {
         name: "SQUEEZE WATCH", tag: "SHORT", color: "#e3b341", minTier: "MODERATE",
@@ -683,17 +705,21 @@
     const COL_LABELS = {
       changes: "vs Avg", volchange: "Vol Δ", "24h": "24h %", "7d": "7d %", "30d": "30d %",
       price: "Price", avg: "Avg Price", high: "Avg High", low: "Avg Low",
-      volume: "24h Vol", oi: "Open Interest", oidelta: "OI Δ %", funding: "Funding Rate", profit: "Profit",
+      volume: "24h Vol", oi: "Open Interest",
+      oidelta: "OI Δ (24h)", oidelta1h: "OI Δ (1h)", oidelta15m: "OI Δ (15m)",
+      funding: "Funding Rate", profit: "Profit",
     };
     const COL_MAP = {
       changes: 1, volchange: 2, "24h": 3, "7d": 4, "30d": 5, price: 6,
-      avg: 7, high: 8, low: 9, volume: 10, oi: 11, oidelta: 12, funding: 13,
+      avg: 7, high: 8, low: 9, volume: 10, oi: 11,
+      oidelta: 12, oidelta1h: 13, oidelta15m: 14, funding: 15,
     };
     const COL_KEYS = [
       "sym", "vsAvg", "volChange", "change24h", "change7d", "change30d",
-      "price", "avgPrice", "avgHigh", "avgLow", "volume24h", "openInterest", "oiDelta", "fundingRate",
+      "price", "avgPrice", "avgHigh", "avgLow", "volume24h",
+      "openInterest", "oiDelta", "oiDelta1h", "oiDelta15m", "fundingRate",
     ];
-    const TOTAL_COLS = 15;
+    const TOTAL_COLS = 17;
 
     /* === WEB AUDIO CHIME === */
     function unlockAudio() {
@@ -712,7 +738,7 @@
       unlockAudio();
       if (!audioCtx) return;
 
-      const now = audioCtx.currentTime;
+      const now = ctxTime();
       const freqs = kind === "price" ? [880, 1174.66] : [587.33, 880, 1174.66];
       freqs.forEach((f, idx) => {
         const osc = audioCtx.createOscillator();
@@ -730,6 +756,7 @@
         osc.stop(now + idx * 0.11 + 0.30);
       });
     }
+    function ctxTime() { return audioCtx ? audioCtx.currentTime : 0; }
 
     /* === CLICK-TO-OPEN NOTIFICATIONS & TOASTS === */
     function focusAndOpenSymbol(fullSym) {
@@ -1025,7 +1052,7 @@
       ws.onerror = () => ws.close();
     }
 
-    /* === REST DATA FETCHERS === */
+    /* === REST DATA FETCHERS (24h + 1h + 15m OI) === */
     async function fetchAllTickers() {
       const r = await fetch(FAPI_TICKER);
       const arr = await r.json();
@@ -1082,33 +1109,52 @@
       return { value: isFinite(value) ? value : null, delta: isFinite(delta) ? delta : null };
     }
 
-    async function getOI(sym, currentPrice) {
+    async function fetchPeriodOI(sym, period) {
+      const url = `${FAPI_OI_HIST}?symbol=${sym}&period=${period}&limit=2`;
       try {
-        const r = await fetch(`${FAPI_OI_HIST}?symbol=${sym}&period=1d&limit=2`);
+        const r = await fetch(url);
         if (r.ok) {
           const parsed = parseOIHistory(await r.json());
           if (parsed) return parsed;
         }
       } catch (_) {}
       try {
-        const url = `${FAPI_OI_HIST}?symbol=${sym}&period=1d&limit=2`;
         const r = await fetch(VIA_PROXY(url));
         if (r.ok) {
           const parsed = parseOIHistory(await r.json());
           if (parsed) return parsed;
         }
       } catch (_) {}
-      try {
-        const r = await fetch(`${FAPI_OI_CUR}?symbol=${sym}`);
-        if (r.ok) {
-          const data = await r.json();
-          const contracts = parseFloat(data.openInterest);
-          if (isFinite(contracts) && isFinite(currentPrice)) {
-            return { value: contracts * currentPrice, delta: null };
+      return null;
+    }
+
+    async function getOI(sym, currentPrice) {
+      const [d1, h1, m15] = await Promise.all([
+        fetchPeriodOI(sym, "1d"),
+        fetchPeriodOI(sym, "1h"),
+        fetchPeriodOI(sym, "15m"),
+      ]);
+
+      let totalValue = d1?.value ?? h1?.value ?? m15?.value ?? null;
+      if (totalValue == null) {
+        try {
+          const r = await fetch(`${FAPI_OI_CUR}?symbol=${sym}`);
+          if (r.ok) {
+            const data = await r.json();
+            const contracts = parseFloat(data.openInterest);
+            if (isFinite(contracts) && isFinite(currentPrice)) {
+              totalValue = contracts * currentPrice;
+            }
           }
-        }
-      } catch (_) {}
-      return { value: null, delta: null };
+        } catch (_) {}
+      }
+
+      return {
+        value: totalValue,
+        delta24h: d1?.delta ?? null,
+        delta1h: h1?.delta ?? null,
+        delta15m: m15?.delta ?? null,
+      };
     }
 
     async function getFundingRates() {
@@ -1127,7 +1173,7 @@
       }
     }
 
-    /* === HOT SYMBOL PROMOTION (FAVORITES + TOP SCANNER SETUPS) === */
+    /* === HOT SYMBOL PROMOTION === */
     function rebuildHotSymbols(scoredHits = []) {
       const next = new Set(favorites.filter((s) => myCoins.includes(s)));
       for (const h of scoredHits) {
@@ -1136,7 +1182,6 @@
           next.add(h.coin.fullSym);
         }
       }
-      // Also keep active open-position symbols in Hot Watch
       Object.keys(positions).forEach((shortSym) => {
         const full = shortSym.endsWith("USDT") ? shortSym : shortSym + "USDT";
         if (myCoins.includes(full) && next.size < MAX_HOT_SYMBOLS) next.add(full);
@@ -1145,7 +1190,7 @@
       updateWsIndicator();
     }
 
-    /* === PROGRESSIVE BATCHED REFRESH (15m FULL + 1m HOT) === */
+    /* === PROGRESSIVE BATCHED REFRESH === */
     async function refreshData(targetSyms = null, isHotPass = false) {
       const target = (targetSyms || myCoins).filter((s) => myCoins.includes(s));
       if (!target.length) return;
@@ -1161,7 +1206,6 @@
         allTickers = tickers;
         allTickersTime = Date.now();
 
-        // Update instant ticker/funding fields across all target coins first
         target.forEach((sym) => {
           const t = tickers[sym];
           if (!t) return;
@@ -1177,7 +1221,7 @@
         });
         render();
 
-        const BATCH = isHotPass ? 5 : 6;
+        const BATCH = isHotPass ? 4 : 5;
         for (let i = 0; i < target.length; i += BATCH) {
           const batch = target.slice(i, i + BATCH);
           await Promise.all(
@@ -1209,7 +1253,9 @@
                 prev.volChange = prev.avgVolume > 0 ? ((curVol - prev.avgVolume) / prev.avgVolume) * 100 : 0;
                 if (prev.avgPrice > 0) prev.vsAvg = ((prev.price - prev.avgPrice) / prev.avgPrice) * 100;
                 if (oi.value != null) prev.openInterest = oi.value;
-                if (oi.delta != null) prev.oiDelta = oi.delta;
+                if (oi.delta24h != null) prev.oiDelta = oi.delta24h;
+                if (oi.delta1h != null) prev.oiDelta1h = oi.delta1h;
+                if (oi.delta15m != null) prev.oiDelta15m = oi.delta15m;
                 if (fr != null && isFinite(fr)) prev.fundingRate = fr;
 
                 coinData[sym] = prev;
@@ -1219,12 +1265,11 @@
             })
           );
 
-          // Progressive render after every small batch so UI updates immediately
           render();
           if (!isHotPass) {
             bar.style.width = Math.min(100, ((i + batch.length) / Math.max(target.length, 1)) * 100) + "%";
           }
-          await sleep(60);
+          await sleep(80);
         }
       } catch (e) {
         console.error("refreshData error", e);
@@ -1415,7 +1460,7 @@
       save(); renderCoinList(); refreshData([sym], false);
     }
 
-    /* === MANUAL PRICE ALERTS (LIVE WEBSOCKET EVALUATED) === */
+    /* === MANUAL PRICE ALERTS === */
     function addAlert() {
       let sym = document.getElementById("alertSym").value.trim().toUpperCase();
       if (!sym) return alert("Enter symbol and value.");
@@ -1511,7 +1556,7 @@
       document.getElementById("alertDot").style.display = hasActive ? "block" : "none";
     }
 
-    /* === OPPORTUNITY SCANNER (BACKGROUND + COOLDOWNS + HOT PROMOTION) === */
+    /* === OPPORTUNITY SCANNER === */
     function runScanner(isManual = true) {
       const el = document.getElementById("scanResults");
       const all = Object.values(coinData).filter((c) => myCoins.includes(c.fullSym));
@@ -1529,7 +1574,7 @@
           const tier = getRiskTier(c);
           const weighted = arch.score(c) * (RISK_TIERS[tier].rank / 3);
           if (!best || weighted > best.score) {
-            best = { coin: c, score: weighted, archetype: arch, riskTier: tier };
+            best = { coin: c, score: weighted, archetype: arch, riskTier: tier, dryUp: isOiDryingUp(c) };
           }
         }
         if (best) hits.push(best);
@@ -1538,7 +1583,6 @@
       hits.sort((a, b) => b.score - a.score);
       rebuildHotSymbols(hits);
 
-      // Fire notifications on new archetype transitions or major score jumps after cooldown
       const now = Date.now();
       for (const h of hits.slice(0, 6)) {
         const fullSym = h.coin.fullSym;
@@ -1554,13 +1598,14 @@
             score: h.score,
           };
           const icon = h.archetype.tag === "LONG" ? "🟢" : "🔴";
-          const oiTxt = h.coin.oiDelta != null ? ` | OI Δ ${pctStr(h.coin.oiDelta)}` : "";
+          const oiTxt = h.coin.oiDelta != null ? ` | 24h OI ${pctStr(h.coin.oiDelta)}` : "";
+          const oi1hTxt = h.coin.oiDelta1h != null ? ` (1h ${pctStr(h.coin.oiDelta1h)})` : "";
           emitTradeAlert({
             fullSym,
             kind: "setup",
             styleClass: h.archetype.tag === "LONG" ? "long" : "short",
             title: `${icon} ${h.archetype.name}: ${h.coin.sym} (${h.riskTier})`,
-            body: `${fmtPrice(h.coin.price)} · 24h ${pctStr(h.coin.change24h)} · Vol Δ +${(h.coin.volChange || 0).toFixed(0)}%${oiTxt}`,
+            body: `${fmtPrice(h.coin.price)} · 24h ${pctStr(h.coin.change24h)}${oiTxt}${oi1hTxt}`,
           });
         }
       }
@@ -1595,8 +1640,8 @@
       const tagClass = arch.tag === "LONG" ? "tag-long" : "tag-short";
       const binanceUrl = FUTURES_TRADE_URL(c.fullSym);
       const oiStr = c.openInterest != null ? fmtVol(c.openInterest) : "—";
-      const oiD = (c.oiDelta != null && isFinite(c.oiDelta))
-        ? `<span class="${pctClass(c.oiDelta)}">${pctStr(c.oiDelta)}</span>`
+      const fmtDeltaSpan = (v) => (v != null && isFinite(v))
+        ? `<span class="${pctClass(v)}">${pctStr(v)}</span>`
         : '<span class="zero">—</span>';
       const fr = (c.fundingRate != null && isFinite(c.fundingRate))
         ? `<span class="${c.fundingRate > 0 ? "pos" : c.fundingRate < 0 ? "neg" : "zero"}">${(c.fundingRate * 100).toFixed(4)}%</span>`
@@ -1608,6 +1653,7 @@
             <a class="sc-sym" href="${binanceUrl}" target="_blank" onclick="event.stopPropagation()">${c.sym}</a>
             <span style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;justify-content:flex-end">
               <span class="suggestion-tag ${tagClass}">${arch.name}</span>
+              ${h.dryUp ? '<span class="suggestion-tag tag-dryup">DRYING UP</span>' : ""}
               <span class="sc-score">Score ${h.score.toFixed(1)}</span>
               <span style="font-size:9px;font-weight:700;padding:2px 6px;border-radius:3px;background:${tier.color}22;color:${tier.color};letter-spacing:0.04em">${tier.label}</span>
             </span>
@@ -1615,12 +1661,12 @@
           <div class="sc-grid">
             <div><div style="color:var(--dim)">24h</div><div class="sc-val ${c.change24h < 0 ? "neg" : "pos"}">${pctStr(c.change24h)}</div></div>
             <div><div style="color:var(--dim)">Vol Spike</div><div class="sc-val" style="color:#e3b341">${c.volChange >= 0 ? "+" : ""}${(c.volChange || 0).toFixed(0)}%</div></div>
-            <div><div style="color:var(--dim)">vs Avg</div><div class="sc-val ${c.vsAvg < 0 ? "neg" : "pos"}">${pctStr(c.vsAvg)}</div></div>
+            <div><div style="color:var(--dim)">OI / Funding</div><div class="sc-val">${oiStr} · ${fr}</div></div>
           </div>
           <div class="sc-grid" style="margin-top:4px;border-top:1px solid var(--border);padding-top:6px">
-            <div><div style="color:var(--dim)">OI</div><div class="sc-val">${oiStr}</div></div>
-            <div><div style="color:var(--dim)">OI Δ</div><div class="sc-val">${oiD}</div></div>
-            <div><div style="color:var(--dim)">Funding</div><div class="sc-val">${fr}</div></div>
+            <div><div style="color:var(--dim)">OI Δ (24h)</div><div class="sc-val">${fmtDeltaSpan(c.oiDelta)}</div></div>
+            <div><div style="color:var(--dim)">OI Δ (1h)</div><div class="sc-val">${fmtDeltaSpan(c.oiDelta1h)}</div></div>
+            <div><div style="color:var(--dim)">OI Δ (15m)</div><div class="sc-val">${fmtDeltaSpan(c.oiDelta15m)}</div></div>
           </div>
           <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;padding-top:6px;border-top:1px solid var(--border)">
             <span style="font-size:11px;color:var(--dim)">${fmtPrice(c.price)}</span>
@@ -1675,7 +1721,7 @@
       Object.entries(COL_MAP).forEach(([key, idx]) => {
         if (ths[idx]) ths[idx].style.display = visibleCols[key] ? "" : "none";
       });
-      if (ths[14]) ths[14].style.display = visibleCols.profit ? "" : "none";
+      if (ths[16]) ths[16].style.display = visibleCols.profit ? "" : "none";
     }
 
     function savePosition(shortSym) {
@@ -1754,6 +1800,8 @@
             <td data-cell="vol" ${hide("volume")}>${fmtVol(c.volume24h)}</td>
             <td ${hide("oi")}>${c.openInterest != null ? fmtVol(c.openInterest) : "—"}</td>
             <td ${hide("oidelta")} class="${pctClass(c.oiDelta)}">${pctStr(c.oiDelta)}</td>
+            <td ${hide("oidelta1h")} class="${pctClass(c.oiDelta1h)}">${pctStr(c.oiDelta1h)}</td>
+            <td ${hide("oidelta15m")} class="${pctClass(c.oiDelta15m)}">${pctStr(c.oiDelta15m)}</td>
             <td ${hide("funding")} class="${c.fundingRate > 0 ? "pos" : c.fundingRate < 0 ? "neg" : "zero"}">${c.fundingRate != null ? (c.fundingRate * 100).toFixed(4) + "%" : "—"}</td>
             <td data-cell="pnl" ${hide("profit")} class="${pnl == null ? "zero" : pnl >= 0 ? "pos" : "neg"}">${pnl == null ? "—" : (pnl >= 0 ? "+" : "") + "$" + pnl.toFixed(2)}</td>
           </tr>`;
@@ -1781,8 +1829,8 @@
                       <input type="number" step="any" id="pos-size-${c.sym}" value="${pos?.size || ""}" placeholder="e.g. 10" />
                     </div>
                     <div class="pos-field">
-                      <label>Live Mark / Tier</label>
-                      <input type="text" readonly value="${fmtPrice(c.price)} · ${getRiskTier(c)}" />
+                      <label>OI Momentum (24h / 1h / 15m)</label>
+                      <input type="text" readonly value="${pctStr(c.oiDelta)} / ${pctStr(c.oiDelta1h)} / ${pctStr(c.oiDelta15m)}" />
                     </div>
                   </div>
                   <div class="pos-actions">
